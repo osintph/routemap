@@ -14,6 +14,9 @@ uses [Semantic Versioning](https://semver.org/).
   (docs/peeringdb-request.md is marked as sent). Help, the FAQ and the
   limitations page say so. Exchange labels stay switched off until PeeringDB
   answers.
+- The documented minimum macOS version is now 13, in the README, guide, known
+  limitations, site and release notes. It said 12, but the Qt build the app
+  ships on needs macOS 13.
 
 ### Fixed
 - **Ports with no trace on screen.** The results sat in a box about five rows
