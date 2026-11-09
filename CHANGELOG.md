@@ -11,6 +11,11 @@ uses [Semantic Versioning](https://semver.org/).
   pytest 9.2.0. Nuitka compiles the shipped binaries. Playwright stays at 1.63
   for now, because the site's consent tests do not pass on 1.64.
 
+### Fixed
+- A Watch pause test failed now and then in CI: pausing lets the cycle in flight
+  finish, and the test could count that cycle as a new one. The test now holds a
+  cycle open while it pauses. The app did not change.
+
 ## [0.5.0-beta.5] - 2026-11-09
 
 Accuracy behind VPN and SASE clients. The engine is routemap-engine 0.9.0, which
