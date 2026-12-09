@@ -25,6 +25,23 @@ uses [Semantic Versioning](https://semver.org/).
   the settings were saved. A Watch session running when you quit is kept in
   History, as Stop keeps it.
 
+### Security
+- filelock 4.2.1 to 4.3.0 in the SBOM tool's lock (requirements/audit.txt).
+  4.3.0 fixes 30 advisories, and all 30 filelock alerts on this repository
+  close with it. The five rated medium:
+  [GHSA-jcf5-mpj4-xfg8](https://github.com/advisories/GHSA-jcf5-mpj4-xfg8)
+  (ReadWriteLock can remove unrelated empty directories),
+  [GHSA-22wc-j8c9-7gxg](https://github.com/advisories/GHSA-22wc-j8c9-7gxg)
+  (ReadWriteLock can overwrite victim-owned files through a directory swap),
+  [GHSA-fmp2-7mgr-gp5h](https://github.com/advisories/GHSA-fmp2-7mgr-gp5h)
+  (planted Windows path prevents private soft-lock recovery),
+  [GHSA-cx2x-xp53-fq3w](https://github.com/advisories/GHSA-cx2x-xp53-fq3w)
+  (failed async lock construction disables fork resets for other locks) and
+  [GHSA-c7vg-7rqj-fjhq](https://github.com/advisories/GHSA-c7vg-7rqj-fjhq)
+  (untrusted lock waits can stall release of private async locks); the other
+  25 are rated low. filelock is used only by pip-audit when a release's SBOM
+  is written; it is not in the app.
+
 ## [0.5.0-beta.5] - 2026-11-09
 
 Accuracy behind VPN and SASE clients. The engine is routemap-engine 0.9.0, which
