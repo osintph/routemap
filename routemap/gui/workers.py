@@ -76,7 +76,8 @@ def exit_now(code: int) -> None:
 
     Used only when a job is still running after Controller.shutdown waited for
     it: finalization would destroy its running QThread and Qt would abort. The
-    settings were saved before; logs and output are flushed here."""
+    settings were saved before; logs and output are flushed here. On Windows
+    the process ends through TerminateProcess, elsewhere through _exit(2)."""
     import logging
     logging.shutdown()
     for stream in (sys.stdout, sys.stderr):
@@ -84,4 +85,15 @@ def exit_now(code: int) -> None:
             stream.flush()
         except Exception:  # noqa: BLE001 - a closed stream (windowed build) is fine
             pass
+    if sys.platform == "win32":
+        # os._exit ends through ExitProcess, which still runs every DLL's detach
+        # code; Qt's then tears down under the running job and crashes
+        # (0xC0000005, CI 9 Dec 2026). TerminateProcess ends at once with *code*.
+        import ctypes
+        from ctypes import wintypes
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.GetCurrentProcess.restype = wintypes.HANDLE
+        kernel32.TerminateProcess.argtypes = (wintypes.HANDLE, wintypes.UINT)
+        kernel32.TerminateProcess.restype = wintypes.BOOL
+        kernel32.TerminateProcess(kernel32.GetCurrentProcess(), code & 0xFFFFFFFF)
     os._exit(code)
