@@ -13,6 +13,7 @@ import json
 import os
 import pathlib
 import sys
+import time
 
 from PySide6.QtCore import QByteArray, QObject, Qt, QTimer, QUrl
 from PySide6.QtGui import QDesktopServices, QGuiApplication, QIcon
@@ -28,9 +29,10 @@ from routemap_engine.runner import TraceToolMissing, pick_tool
 from routemap.gui import dialogs, mapview, report
 from routemap_engine import diff as route_diff
 from routemap.gui.mainwindow import MainWindow
-from routemap.gui.workers import Task
+from routemap.gui.workers import Task, exit_now, run_async, wait_future
 
 LOCAL, PASTE, FILE, ATLAS, PATHS = "local", "paste", "file", "atlas", "paths"
+SHUTDOWN_WAIT = 5.0     # seconds, for all running jobs together, when the window quits
 AGENT, AGENT_PATHS = "agent", "agent-paths"
 
 
@@ -241,11 +243,13 @@ class Controller(QObject):
         self.watcher = None
         holder = {}
 
-        def job(on_line, on_progress, cancel, on_hop, **_):
+        def job(on_line, on_progress, cancel, on_hop, abandon=None, **_):
             w = _watch.Watch(target, options, on_cycle=lambda sess: on_hop(
                 live.snapshot(sess, paused=holder["w"].paused)))
             holder["w"] = w
             self.watcher = w
+            if abandon.is_set():        # quit came before the Watch existed
+                w.stop()
             session = w.run()
             return {"snapshot": live.snapshot(session), "session": session.to_dict(),
                     "interface": netnotes.block_of(session.interface),
@@ -339,8 +343,9 @@ class Controller(QObject):
             return
         settings, origin, first = self.settings, self.origin, self.live_route is None
 
-        def job(on_line, on_progress, cancel, **_):
-            return service.analyse_sync(todo, origin[:2] if origin else None, settings).to_dict()
+        def job(on_line, on_progress, cancel, abandon=None, **_):
+            return run_async(analyse(todo, origin[:2] if origin else None,
+                                     sources=service.sources_for(settings)), abandon).to_dict()
 
         task = Task(job, self)
         task.succeeded.connect(lambda body: self._placed(body, first))
@@ -439,9 +444,9 @@ class Controller(QObject):
             self._refresh_origin_status()
             return
 
-        def job(on_line, on_progress, cancel, **_):
-            return asyncio.run(whereami.locate_me(user_agent=service.user_agent(),
-                                                  sourceapp=service.SOURCEAPP))
+        def job(on_line, on_progress, cancel, abandon=None, **_):
+            return run_async(whereami.locate_me(user_agent=service.user_agent(),
+                                                sourceapp=service.SOURCEAPP), abandon)
 
         task = Task(job, self)
         task.succeeded.connect(self._origin_found)
@@ -501,9 +506,9 @@ class Controller(QObject):
         settings = self.settings
         origin = self.origin
 
-        def job(on_line, on_progress, cancel, on_hop, **_):
+        def job(on_line, on_progress, cancel, on_hop, abandon=None, **_):
             return progressive_trace(target, settings, origin, on_line=on_line,
-                                     on_progress=on_progress, on_hop=on_hop, cancel=cancel)
+                                     on_progress=on_progress, on_hop=on_hop, cancel=cancel, abandon=abandon)
 
         from routemap_engine.runner import build_argv
         argv = build_argv(tool, tool, target, settings.flags_for(tool))
@@ -661,10 +666,10 @@ class Controller(QObject):
             return
         settings, origin = self.settings, self.origin
 
-        def job(on_line, on_progress, cancel, **_):
-            route = asyncio.run(analyse(text, origin[:2] if origin else None,
-                                        sources=service.sources_for(settings),
-                                        progress=lambda s, st, d: on_progress(s, st, d)))
+        def job(on_line, on_progress, cancel, abandon=None, **_):
+            route = run_async(analyse(text, origin[:2] if origin else None,
+                                      sources=service.sources_for(settings),
+                                      progress=lambda s, st, d: on_progress(s, st, d)), abandon)
             return {"route": route, "text": text, "argv": None}
 
         try:
@@ -915,7 +920,7 @@ class Controller(QObject):
         self._end_comparison_quietly()
         settings, origin = self.settings, self.origin
 
-        def job(on_line, on_progress, cancel, **_):
+        def job(on_line, on_progress, cancel, abandon=None, **_):
             from routemap_engine import analyse_paths
             on_progress("trace", "started", "finding paths")
 
@@ -933,9 +938,9 @@ class Controller(QObject):
             for line in text.splitlines():
                 on_line(line)
             on_progress("trace", "done")
-            route = asyncio.run(analyse_paths(d, origin[:2] if origin else None,
-                                              sources=service.sources_for(settings),
-                                              progress=lambda a, b, c: on_progress(a, b, c)))
+            route = run_async(analyse_paths(d, origin[:2] if origin else None,
+                                            sources=service.sources_for(settings),
+                                            progress=lambda a, b, c: on_progress(a, b, c)), abandon)
             route.resolved, route.dns = resolved, dns
             if settings.ports_with_trace and d.stopped_by != "cancel":
                 route.ports = probes.check_ports(resolved["address"], target, settings)
@@ -975,7 +980,7 @@ class Controller(QObject):
         settings = self.settings
         online = settings.online_lookups
 
-        def job(on_line, on_progress, cancel, **_):
+        def job(on_line, on_progress, cancel, abandon=None, **_):
             on_progress("trace", "started", f"on {agent.name}")
 
             def progress(p):
@@ -1032,7 +1037,7 @@ class Controller(QObject):
         agent = agents.by_name(self.settings, self.w.agent_name())
         settings = self.settings
 
-        def job(on_line, on_progress, cancel, **_):
+        def job(on_line, on_progress, cancel, abandon=None, **_):
             if agent is not None:
                 run = agents.run(agent, "ports", settings, target=target, cancel=cancel,
                                  online=False)
@@ -1099,9 +1104,9 @@ class Controller(QObject):
             return
         settings, route, target = self.settings, c["route"], c["target"]
 
-        def plan_job(on_line, on_progress, cancel, **_):
+        def plan_job(on_line, on_progress, cancel, abandon=None, **_):
             on_progress("trace", "started", "choosing a RIPE Atlas probe near the target")
-            return asyncio.run(reverse.plan(route, settings))
+            return run_async(reverse.plan(route, settings), abandon)
 
         task = Task(plan_job, self)
         task.progress.connect(lambda s_, st, d: self.w.sources.set_state(s_, st, d or None))
@@ -1127,10 +1132,10 @@ class Controller(QObject):
         if not confirm.exec():
             return
 
-        def run_job(on_line, on_progress, cancel, **_):
+        def run_job(on_line, on_progress, cancel, abandon=None, **_):
             on_progress("trace", "started", "scheduling")
             result = reverse.run_sync(plan, s, consent=True, on_wait=lambda t: on_progress(
-                "trace", "started", f"waiting {t:.0f}s"))
+                "trace", "started", f"waiting {t:.0f}s"), stop=abandon)
             on_line(f"Reverse trace: RIPE Atlas measurement {result['measurement_id']}")
             for line in result["trace_text"].splitlines():
                 on_line(line)
@@ -1185,9 +1190,9 @@ class Controller(QObject):
             return
         dialog = dialogs.AtlasTraceDialog(self.w, target=target, acknowledged=s.atlas_acknowledged)
 
-        def read_balance(on_line, on_progress, cancel, **_):
+        def read_balance(on_line, on_progress, cancel, abandon=None, **_):
             # Only the key goes to RIPE here, to its own credits endpoint.
-            return asyncio.run(atlas.Atlas(s.atlas_key, user_agent=service.user_agent()).balance())
+            return run_async(atlas.Atlas(s.atlas_key, user_agent=service.user_agent()).balance(), abandon)
 
         balance_task = Task(read_balance, self)
         balance_task.succeeded.connect(
@@ -1207,7 +1212,7 @@ class Controller(QObject):
             config.save_settings(s)
         origin = self.origin
 
-        def job(on_line, on_progress, cancel, **_):
+        def job(on_line, on_progress, cancel, abandon=None, **_):
             async def go():
                 client = atlas.Atlas(s.atlas_key, user_agent=service.user_agent(),
                                      description=f"{DISPLAY_NAME} traceroute")
@@ -1249,7 +1254,7 @@ class Controller(QObject):
                 return {"route": route, "text": text,
                         "argv": ["RIPE Atlas", f"probe {probe['id']}", f"msm {measurement}", target],
                         "origin_how": "atlas"}
-            return asyncio.run(go())
+            return run_async(go(), abandon)
 
         self.w.show_tracing(target, ["RIPE Atlas", "traceroute", target], [], "scheduling")
         self.w.set_state(f"Tracing <b>{target}</b> from a RIPE Atlas probe (usually 1 to 3 minutes; longer "
@@ -1289,9 +1294,9 @@ class Controller(QObject):
             return
         route, ins = c["route"], c["insight"]
 
-        def job(on_line, on_progress, cancel, **_):
-            return asyncio.run(insight.online(route, ins, settings, user_agent=service.user_agent(),
-                                              sourceapp=service.SOURCEAPP))
+        def job(on_line, on_progress, cancel, abandon=None, **_):
+            return run_async(insight.online(route, ins, settings, user_agent=service.user_agent(),
+                                            sourceapp=service.SOURCEAPP), abandon)
 
         task = Task(job, self)
         task.succeeded.connect(lambda _r: self._insight_done(generation))
@@ -1343,9 +1348,9 @@ class Controller(QObject):
             return
         settings, generation = self.settings, self.generation
 
-        def job(on_line, on_progress, cancel, **_):
-            return asyncio.run(insight.hop_details(hop, settings, user_agent=service.user_agent(),
-                                                   sourceapp=service.SOURCEAPP))
+        def job(on_line, on_progress, cancel, abandon=None, **_):
+            return run_async(insight.hop_details(hop, settings, user_agent=service.user_agent(),
+                                                 sourceapp=service.SOURCEAPP), abandon)
 
         def done(result):
             if generation != self.generation or self.current is not c:
@@ -1474,7 +1479,7 @@ class Controller(QObject):
         target = c["target"]
         origin = self.origin
 
-        def job(on_line, on_progress, cancel, **_):
+        def job(on_line, on_progress, cancel, abandon=None, **_):
             async def go():
                 client = atlas.Atlas(s.atlas_key, user_agent=service.user_agent())
                 found = await client.history(target, limit=3)
@@ -1484,7 +1489,7 @@ class Controller(QObject):
                 route = await analyse(newest["text"], origin[:2] if origin else None,
                                       sources=service.sources_for(s))
                 return {"route": route.to_dict(), "label": f"Atlas msm {newest['msm']}"}
-            return asyncio.run(go())
+            return run_async(go(), abandon)
 
         task = Task(job, self)
         task.succeeded.connect(lambda r: (self._start_comparison(r["route"], r["label"]), self.refresh_panels()))
@@ -1536,7 +1541,7 @@ class Controller(QObject):
         """Download this month's DB-IP Lite City and ASN, with a progress bar."""
         progress = dialogs.DownloadDialog(self.w)
 
-        def job(on_line, on_progress, cancel, **_):
+        def job(on_line, on_progress, cancel, abandon=None, **_):
             out = []
             for kind in ("city", "asn"):
                 on_line(kind)
@@ -1576,8 +1581,8 @@ class Controller(QObject):
 
     # ---------------------------------------------------------------- help ---
     def check_update(self):
-        def job(on_line, on_progress, cancel, **_):
-            return asyncio.run(service.latest_release())
+        def job(on_line, on_progress, cancel, abandon=None, **_):
+            return run_async(service.latest_release(), abandon)
 
         task = Task(job, self)
         task.succeeded.connect(self._update_result)
@@ -1651,7 +1656,7 @@ class Controller(QObject):
         dialog = dialogs.UpdateDialog(self.w, tag=latest["tag"], current=current, name=name)
         state = {"task": None, "path": None, "workdir": None}
 
-        def job(on_line, on_progress, cancel, **_):
+        def job(on_line, on_progress, cancel, abandon=None, **_):
             work = updater.private_dir()
             state["workdir"] = work
             try:
@@ -1748,15 +1753,28 @@ class Controller(QObject):
             config.save_settings(self.settings)
         except OSError:
             pass
-        if self.busy():
-            self.task.stop()
-            self.task.wait(3000)
+        self.shutdown()
+
+    def shutdown(self, timeout: float = SHUTDOWN_WAIT) -> bool:
+        """Quitting: abandon every job this window started (each Task is a child
+        of this controller) and wait for them, at most *timeout* seconds for all.
+        True when none is still running. A job still running after that must
+        not meet Python's finalization (see workers.exit_now and run_gui)."""
+        if self.watcher is not None:
+            self.watcher.stop()
+        tasks = self.findChildren(Task)
+        for task in tasks:
+            task.abandon()
+        deadline = time.monotonic() + timeout
+        for task in tasks:
+            task.wait(max(0, int((deadline - time.monotonic()) * 1000)))
+        return not any(task.isRunning() for task in tasks)
 
 
 # --------------------------------------------------------- the live trace ---
 
 def progressive_trace(target: str, settings: config.Settings, origin, *, on_line, on_progress,
-                      on_hop, cancel) -> dict:
+                      on_hop, cancel, abandon=None) -> dict:
     """Run the tool and place each hop as its line arrives. Blocking; worker thread.
 
     Two threads cooperate: this one reads the tool's output (and must never wait
@@ -1825,12 +1843,14 @@ def progressive_trace(target: str, settings: config.Settings, origin, *, on_line
         if result.cancelled and not trace.hops:
             raise RuntimeError("Stopped before the first hop.")
         on_progress("trace", "done")
-        route = asyncio.run_coroutine_threadsafe(final(), loop).result()
+        # Stop keeps the hops traced so far and still places them; quitting
+        # (abandon) does not wait for that.
+        route = wait_future(asyncio.run_coroutine_threadsafe(final(), loop), abandon)
     finally:
         loop.call_soon_threadsafe(loop.stop)
         thread.join(timeout=2)
     route.resolved, route.dns = resolved, dns
-    if settings.ports_with_trace and not result.cancelled:
+    if settings.ports_with_trace and not result.cancelled and not (abandon and abandon.is_set()):
         on_progress("ports", "started", "testing ports")
         route.ports = probes.check_ports(resolved["address"], target, settings)
         on_progress("ports", "done")
@@ -1990,4 +2010,11 @@ def run_gui(target: str | None = None, origin_override: tuple | None = None) -> 
     if target:
         window.target.setText(target)
         QTimer.singleShot(200, controller.trace)
-    return app.exec()
+    code = app.exec()
+    # Closing the window already abandoned and waited for every job; quitting
+    # another way (an update's "Install and quit") did not. A job still running
+    # now would be destroyed with its window during finalization, and Qt aborts
+    # on a running QThread: leave without finalization instead.
+    if not controller.shutdown():
+        exit_now(code)
+    return code

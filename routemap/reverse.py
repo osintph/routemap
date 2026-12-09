@@ -15,7 +15,6 @@ formula, checked in the engine's tests).
 """
 from __future__ import annotations
 
-import asyncio
 from dataclasses import dataclass, field
 
 from routemap import config, policy, service
@@ -155,8 +154,11 @@ async def run(p: Plan, settings: config.Settings, *, consent: bool, on_wait=None
             "probe": {k: p.probe.get(k) for k in ("id", "asn", "country", "distance_km", "lat", "lon")}}
 
 
-def run_sync(p: Plan, settings: config.Settings, **kw) -> dict:
-    return asyncio.run(run(p, settings, **kw))
+def run_sync(p: Plan, settings: config.Settings, *, stop=None, **kw) -> dict:
+    """run() from a worker thread. With *stop* (a threading.Event), the wait for
+    the measurement ends within a moment of it being set (quitting the window)."""
+    from routemap.cancel import run_async
+    return run_async(run(p, settings, **kw), stop)
 
 
 # ------------------------------------------------------------- comparison ---
