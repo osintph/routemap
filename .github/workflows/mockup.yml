@@ -1,6 +1,6 @@
-# Renders every state of the GUI mockup on Linux and Windows and uploads the
-# PNGs. Linux runs under a virtual X server (the real xcb platform); Windows
-# runs on the runner's own desktop session. If either cannot open a display,
+# Renders every state of the GUI mockup on Linux, Windows and macOS and uploads
+# the PNGs. Linux runs under a virtual X server (the real xcb platform); Windows
+# and macOS run on the runner's own desktop session. If either cannot open a display,
 # the offscreen platform renders instead, and the artifact name says which.
 name: mockup screenshots
 
@@ -19,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-2025]
+        os: [ubuntu-24.04, windows-2025, macos-15]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -50,6 +50,11 @@ jobs:
         run: |
           python -m routemap.gui.mockup --out shots-windows-native \
             || QT_QPA_PLATFORM=offscreen python -m routemap.gui.mockup --out shots-windows-offscreen
+      - name: Render (macOS, native platform)
+        if: runner.os == 'macOS'
+        run: |
+          python -m routemap.gui.mockup --out shots-macos-native \
+            || QT_QPA_PLATFORM=offscreen python -m routemap.gui.mockup --out shots-macos-offscreen
       - name: Site image (Windows, native platform)
         # The screenshots page's Windows image, from the saved trace and its
         # cached online details (site/shots/make_shots.py); nothing is traced.
