@@ -10,6 +10,9 @@ uses [Semantic Versioning](https://semver.org/).
 - Build and test tools: Nuitka 4.3.4, hatchling 1.33.0, setuptools 84.2.1, fonttools 4.68.0 and
   pytest 9.2.0. Nuitka compiles the shipped binaries. Playwright stays at 1.63
   for now, because the site's consent tests do not pass on 1.64.
+- Qt 6.12 LTS (PySide6 6.12.1), which needs **macOS 14 or later**: macOS 13 is no
+  longer supported. The README, guide, known limitations, site, release notes and
+  tester mail say so. Windows and Linux requirements are unchanged.
 
 ## [0.5.0-beta.5] - 2026-11-09
 
