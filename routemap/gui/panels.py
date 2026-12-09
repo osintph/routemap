@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import html
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QRect, QSize, Qt, Signal
 from PySide6.QtGui import QFont, QFontDatabase
 from PySide6.QtWidgets import (QFrame, QHBoxLayout, QHeaderView, QLabel, QListWidget,
-                               QListWidgetItem, QPlainTextEdit, QPushButton, QToolButton,
+                               QListWidgetItem, QPlainTextEdit, QPushButton, QStyledItemDelegate, QToolButton,
                                QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from routemap import service
@@ -203,6 +203,18 @@ class DnsPanel(_Collapsible):
         self._expand(self.toggle.isChecked())
 
 
+class _WrapDelegate(QStyledItemDelegate):
+    """A cell as tall as its text wrapped to the column's width."""
+
+    def sizeHint(self, option, index):
+        base = super().sizeHint(option, index)
+        view = self.parent()
+        width = max(20, view.columnWidth(index.column()) - 8)
+        text = index.data() or ""
+        box = option.fontMetrics.boundingRect(QRect(0, 0, width, 100000), Qt.TextWordWrap, text)
+        return QSize(min(base.width(), width + 8), max(base.height(), box.height() + 4))
+
+
 class PortsPanel(_Collapsible):
     """Port tests (0.5.0-beta.1): one connection attempt per port to the
     traced address; open, closed or filtered, with connect and TLS times."""
@@ -219,6 +231,11 @@ class PortsPanel(_Collapsible):
         header.setSectionResizeMode(1, QHeaderView.Stretch)
         self.list.setWordWrap(True)
         self.list.setTextElideMode(Qt.ElideNone)
+        # A tree view does not give a row the height of its wrapped text, and
+        # keeps row heights when a column changes width: the Result column
+        # measures its wrapped text, and the rows are laid out again on resize.
+        self.list.setItemDelegateForColumn(1, _WrapDelegate(self.list))
+        header.sectionResized.connect(lambda *_: self.list.doItemsLayout())
         self.set_ports(None)
 
     COMPACT = 120

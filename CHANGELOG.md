@@ -6,6 +6,11 @@ uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- Build and test tools: Nuitka 4.3.4, hatchling 1.33.0, setuptools 84.2.1, fonttools 4.68.0 and
+  pytest 9.2.0. Nuitka compiles the shipped binaries. Playwright stays at 1.63
+  for now, because the site's consent tests do not pass on 1.64.
+
 ### Fixed
 - **Ports with no trace on screen.** The results sat in a box about five rows
   high with a scroll bar, their reasons were cut off and an empty hop table took
@@ -15,13 +20,6 @@ uses [Semantic Versioning](https://semver.org/).
 - The splitter handles, between the map and the right-hand pane and between the
   route summary and the hop table, were hard to find (a hairline on macOS).
   They are wider now, with a grip, and a pane can no longer be dragged shut.
-
-### Changed
-- Build and test tools: Nuitka 4.3.4, hatchling 1.33.0, setuptools 84.2.1, fonttools 4.68.0 and
-  pytest 9.2.0. Nuitka compiles the shipped binaries. Playwright stays at 1.63
-  for now, because the site's consent tests do not pass on 1.64.
-
-### Fixed
 - During Watch, and after a Ports test, the status bar still showed the command
   of the run before (for example "tcp-paris 17 flows 92 probes" from Paths).
   Watch now shows "icmp watch every N s" and Ports the ports it tested.

@@ -76,8 +76,13 @@ def test_the_list_follows_the_window_and_the_splitter(app, window):
     assert window.ports_panel.list.width() > before_w
 
 
-def test_every_result_is_shown_in_full(app, window):
+@pytest.mark.parametrize("pane", [None, 420], ids=["wide", "narrow"])
+def test_every_result_is_shown_in_full(app, window, pane):
     _ports_only(app, window)
+    if pane:                                   # the Result column narrower than its text: it wraps
+        left, right = window.splitter.sizes()
+        window.splitter.setSizes([left + right - pane, pane])
+        _settle(app)
     tree = window.ports_panel.list
     assert tree.textElideMode() == Qt.ElideNone and tree.wordWrap()
     for i, row in enumerate(probes.port_rows(PORTS)):
