@@ -41,6 +41,10 @@ uses [Semantic Versioning](https://semver.org/).
   (untrusted lock waits can stall release of private async locks); the other
   25 are rated low. filelock is used only by pip-audit when a release's SBOM
   is written; it is not in the app.
+- dnspython 2.8.0 to 2.9.2 in the app, for GHSA-45c3-73f7-pv4m (excessive CPU
+  use in `dns.name.from_wire_parser()`, fixed in 2.9.0) and
+  GHSA-vvf4-9x63-8xvv (excessive memory and CPU use, fixed in 2.9.2). The
+  engine is unchanged; routemap-engine 0.9.0 accepts dnspython 2.6.1 or later.
 
 ## [0.5.0-beta.5] - 2026-11-09
 
