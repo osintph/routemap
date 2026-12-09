@@ -40,6 +40,7 @@ class Task(QThread):
         self.job = job
         self.cancel = threading.Event()       # Stop: the job ends early and keeps what it has
         self.abandoned = threading.Event()    # quit: the job ends now; nothing is emitted
+        self.result = None                    # the job's return value, kept for Controller.shutdown
 
     def run(self):
         try:
@@ -54,6 +55,7 @@ class Task(QThread):
                 traceback.print_exc()
             self.failed.emit(message)
             return
+        self.result = result
         if not self.abandoned.is_set():
             self.succeeded.emit(result)
 

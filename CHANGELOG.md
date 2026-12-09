@@ -22,7 +22,8 @@ uses [Semantic Versioning](https://semver.org/).
   still running as the app exits. Every background job is now stopped on quit,
   network waits included, and the app waits up to 5 seconds for them. A job that
   still has not ended by then no longer crashes the app: it exits at once, after
-  the settings were saved.
+  the settings were saved. A Watch session running when you quit is kept in
+  History, as Stop keeps it.
 
 ## [0.5.0-beta.5] - 2026-11-09
 
