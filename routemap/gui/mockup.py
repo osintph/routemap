@@ -158,6 +158,27 @@ def state_agent(window: MainWindow):
     window.dns_panel.expand(True)
 
 
+# A Ports test with no trace on screen (ODIN, 9 Dec 2026): the reasons are the
+# engine's own wording on Windows, where the system gives up before the wait.
+PORTS_ONLY = {"address": "193.99.144.80", "cap": 32, "parallel": 4, "wait": 3.0, "wait_used": 1.0, "seconds": 3.2,
+              "results": [{"port": 443, "state": "open", "reason": None, "connect_ms": 155.9, "tls_ms": 158.4,
+                           "tls_version": "TLSv1.3", "tls_error": None, "waited": None},
+                          {"port": 80, "state": "open", "reason": None, "connect_ms": 155.2, "tls_ms": None,
+                           "tls_version": None, "tls_error": None, "waited": None}]
+              + [{"port": p, "state": "filtered", "reason": "no answer (the system gave up after 2.1 s)",
+                  "connect_ms": None, "tls_ms": None, "tls_version": None, "tls_error": None, "waited": 2.1}
+                 for p in (22, 25, 53, 3389)]}
+
+
+def state_ports_only(window: MainWindow):
+    """Ports with no trace on screen: what the window does after Test ports."""
+    from routemap import probes
+    window.ports_panel.set_ports(PORTS_ONLY, where="this computer")
+    window.ports_panel.expand(True)
+    window.summary.setText(f"<b>Ports to heise.de</b> <span style='color:gray'>· "
+                           f"{probes.ports_line(PORTS_ONLY)}</span>")
+
+
 STATES = {
     "idle": state_idle,
     "no-tool": state_no_tool,
@@ -167,6 +188,7 @@ STATES = {
     "probes": state_probes,
     "paths-silent": state_paths_silent,
     "agent": state_agent,
+    "ports-only": state_ports_only,
 }
 
 
