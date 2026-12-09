@@ -35,7 +35,8 @@
   (only its map images are CC BY-SA), so there is no cable overlay until a
   source the app may ship exists.
 - **No internet exchange labels.** PeeringDB's terms do not allow bundling its
-  prefix list; the code is there, switched off, pending their permission.
+  prefix list; the code is there, switched off, pending their permission
+  (asked on 9 December 2026).
 - **ASN data is DB-IP's ranges, not BGP prefixes.** The offline AS number is
   from DB-IP Lite ASN; the routed prefix and RPKI come from RIPEstat when
   Online lookups are on.

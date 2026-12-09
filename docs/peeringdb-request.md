@@ -1,8 +1,11 @@
 # Permission request to PeeringDB
 
-Draft for the maintainer to send. To: support@peeringdb.com. It asks for
-written permission under the PeeringDB Acceptable Use Policy to include a
-derived list of exchange peering LAN prefixes in a free desktop application.
+**Sent on 2026-12-09** by the maintainer to support@peeringdb.com; no answer
+yet. The text below is the request as sent, shortened in one point. It asks for written permission
+under the PeeringDB Acceptable Use Policy to include a derived list of exchange
+peering LAN prefixes in a free desktop application. The exchange labels stay
+switched off in the code (routemap-engine `ixp.ENABLED = False`) until they
+answer.
 
 ---
 
@@ -37,9 +40,8 @@ exchange name, city and country (`ix`, `ixlan`) from the PeeringDB API.
 - **Attribution.** "Exchange data: PeeringDB (https://www.peeringdb.com)" in the
   application's About box, its third-party notices, on the map when a hop is
   labelled, and in every PDF or JSON export that shows an exchange.
-- **Non-commercial.** The application is free of charge with no paid tier, no
-  advertising and no account. The project is funded only by voluntary
-  donations.
+- **Non-commercial.** Route Map is free of charge, with no advertising and no
+  account, and is funded by voluntary donations.
 - **Update cadence.** The table would be regenerated from the public API at
   most once a month, at release time, by a single scripted run with an
   identifying User-Agent and, if you prefer, an API key you issue to us. End

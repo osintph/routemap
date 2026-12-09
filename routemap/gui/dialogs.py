@@ -504,7 +504,8 @@ class SettingsDialog(QDialog):
         layout.addWidget(_note("<b>Submarine cables: not available.</b> TeleGeography's cable data "
                                "is sold under licence; the overlay waits for a source the app may ship."))
         layout.addWidget(_note("<b>Exchange points: not available.</b> PeeringDB's terms do not allow "
-                               "bundling its prefix list; possible later with their permission."))
+                               "bundling its prefix list. Permission was asked in December 2026; "
+                               "until they agree, exchange hops are shown like any other hop."))
         layout.addStretch(1)
         return page
 
