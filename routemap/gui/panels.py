@@ -209,9 +209,23 @@ class PortsPanel(_Collapsible):
 
     def __init__(self, parent=None):
         from routemap import probes
-        super().__init__(probes.PORT_HEADERS, [60, 230, 80], parent, height=120)
+        super().__init__(probes.PORT_HEADERS, [60, 230, 80], parent, height=self.COMPACT)
         self.setAccessibleName("Port tests")
+        # The result text is never cut off: the Result column takes the spare
+        # width and wraps, and every cell's full text is its tooltip.
+        header = self.list.header()
+        header.setStretchLastSection(False)
+        header.setSectionResizeMode(QHeaderView.ResizeToContents)
+        header.setSectionResizeMode(1, QHeaderView.Stretch)
+        self.list.setWordWrap(True)
+        self.list.setTextElideMode(Qt.ElideNone)
         self.set_ports(None)
+
+    COMPACT = 120
+
+    def set_full(self, on: bool):
+        """With no trace on screen the list takes all the height it is given."""
+        self.list.setMaximumHeight(16777215 if on else self.COMPACT)
 
     def set_ports(self, ports: dict | None, *, where: str = "this computer"):
         from routemap import probes
@@ -223,6 +237,9 @@ class PortsPanel(_Collapsible):
             item = QTreeWidgetItem(row)
             for col in (0, 2, 3):
                 item.setTextAlignment(col, Qt.AlignRight | Qt.AlignVCenter)
+            for col, text in enumerate(row):
+                if text:
+                    item.setToolTip(col, text)
             self.list.addTopLevelItem(item)
         self.toggle.setText(probes.ports_title(ports))
         self.note.setText("<span style='color:gray'>" + html.escape(probes.ports_note(ports, where=where))

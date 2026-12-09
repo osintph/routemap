@@ -1098,10 +1098,8 @@ class Controller(QObject):
         where = f"{agent} (agent)" if agent else "this computer"
         ports = [str(r["port"]) for r in result["ports"].get("results") or []]
         self.w.set_tool_status(["ports", ",".join(ports), target])   # not the last result's command line
-        self.w.ports_panel.set_ports(result["ports"], where=where)
-        self.w.ports_panel.expand(True)
-        self.w.summary.setText(f"<b>Ports to {_html(target)}</b> <span style='color:gray'>· "
-                               f"{_html(probes.ports_line(result['ports']))}</span>")
+        self.w.show_ports_result(result["ports"], f"<b>Ports to {_html(target)}</b> <span style='color:gray'>· "
+                                 f"{_html(probes.ports_line(result['ports']))}</span>", where=where)
 
     # ------------------------------------------------------- reverse trace ---
     def _refresh_reverse_action(self):

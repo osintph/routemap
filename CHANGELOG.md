@@ -6,6 +6,16 @@ uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+- **Ports with no trace on screen.** The results sat in a box about five rows
+  high with a scroll bar, their reasons were cut off and an empty hop table took
+  half the pane. They now fill the pane and follow its size, each result is
+  shown in full (wrapped, and as a tooltip), and the hop table comes back with
+  the next trace.
+- The splitter handles, between the map and the right-hand pane and between the
+  route summary and the hop table, were hard to find (a hairline on macOS).
+  They are wider now, with a grip, and a pane can no longer be dragged shut.
+
 ### Changed
 - Build and test tools: Nuitka 4.3.4, hatchling 1.33.0, setuptools 84.2.1, fonttools 4.68.0 and
   pytest 9.2.0. Nuitka compiles the shipped binaries. Playwright stays at 1.63
