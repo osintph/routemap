@@ -99,7 +99,7 @@ def test_quitting_while_a_job_runs_exits_cleanly(mode, tmp_path):
     SHUTDOWN_WAIT = _shutdown_wait()
     done, _elapsed = _run_child(mode, tmp_path)
     detail = f"exit {done.returncode}\nstdout:\n{done.stdout}\nstderr:\n{done.stderr[-3000:]}"
-    assert done.returncode == 0, detail                      # SIGABRT is -6 on POSIX, 3 on Windows
+    assert done.returncode == 0, detail                      # the abort: -6 (SIGABRT) on POSIX, 0xC0000409 on Windows
     assert "QThread" not in done.stderr, detail
     assert "closing " in done.stdout, detail
     if mode == "ignores-stop":

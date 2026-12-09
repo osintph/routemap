@@ -15,6 +15,14 @@ uses [Semantic Versioning](https://semver.org/).
 - A Watch pause test failed now and then in CI: pausing lets the cycle in flight
   finish, and the test could count that cycle as a new one. The test now holds a
   cycle open while it pauses. The app did not change.
+- **Quitting while something was still running could crash the app** (macOS
+  showed "Python quit unexpectedly"). Closing the window stopped only a running
+  trace; Watch, the location lookup, enrichment, RIPE Atlas, the update check and
+  the other background jobs ran on, and Qt aborts the process when such a job is
+  still running as the app exits. Every background job is now stopped on quit,
+  network waits included, and the app waits up to 5 seconds for them. A job that
+  still has not ended by then no longer crashes the app: it exits at once, after
+  the settings were saved.
 
 ## [0.5.0-beta.5] - 2026-11-09
 

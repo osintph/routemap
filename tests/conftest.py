@@ -36,6 +36,30 @@ def pytest_sessionfinish(session, exitstatus):
         print(f"\nthe test run changed the real config folder: {', '.join(changed)}", file=sys.stderr)
         session.exitstatus = 1
     shutil.rmtree(SESSION_CONFIG_DIR, ignore_errors=True)
+    _EXIT["status"] = int(session.exitstatus)
+
+
+_EXIT = {"status": 0}
+
+
+def pytest_unconfigure(config):
+    """No window a GUI test made may leave a running job for interpreter exit:
+    Qt aborts on a running QThread when PySide destroys the window, and on a Mac
+    every such abort opens a crash report (9 Dec 2026, a failing Watch test
+    left its Watch running). Each window's jobs are shut down as the app does on
+    quit; one that will not end means leaving without finalization."""
+    if "routemap.gui.app" not in sys.modules:
+        return
+    from PySide6.QtWidgets import QApplication
+    app = QApplication.instance()
+    if app is None:
+        return
+    from routemap.gui.app import Controller
+    from routemap.gui.workers import exit_now
+    stuck = [c for w in app.topLevelWidgets() for c in w.findChildren(Controller) if not c.shutdown()]
+    if stuck:
+        print(f"\n{len(stuck)} window(s) still had a running job after the shutdown wait", file=sys.stderr)
+        exit_now(_EXIT["status"] or 1)
 
 # Headless Qt for the GUI tests. Not on Windows: there the offscreen platform has
 # no font database (text silently fails to render), while the native platform
