@@ -104,8 +104,9 @@ back if an openly licensed source appears.
 ## Why no internet exchange points?
 
 PeeringDB has the list of exchange prefixes, but its terms do not allow
-reproducing or redistributing it without permission. Permission is being asked;
-until PeeringDB agrees, hops at an exchange are shown like any other hop.
+reproducing or redistributing it without permission. Permission was asked on
+9 December 2026; until PeeringDB agrees, hops at an exchange are shown like any
+other hop.
 
 ## Where does the AS number come from?
 

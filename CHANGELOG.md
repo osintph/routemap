@@ -10,6 +10,10 @@ uses [Semantic Versioning](https://semver.org/).
 - Build and test tools: Nuitka 4.3.4, hatchling 1.33.0, setuptools 84.2.1, fonttools 4.68.0 and
   pytest 9.2.0. Nuitka compiles the shipped binaries. Playwright stays at 1.63
   for now, because the site's consent tests do not pass on 1.64.
+- The permission request to PeeringDB was sent on 2026-12-09
+  (docs/peeringdb-request.md is marked as sent). Help, the FAQ and the
+  limitations page say so. Exchange labels stay switched off until PeeringDB
+  answers.
 
 ### Fixed
 - **Ports with no trace on screen.** The results sat in a box about five rows
