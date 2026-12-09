@@ -48,16 +48,6 @@ def test_only_hops_and_addresses_not_placed_are_placed_again():
     assert live.unplaced(_snap_hops()[:4], _route_hops()) == []
 
 
-def test_placing_adds_and_never_moves():
-    route = _route_hops()
-    placed = [{"hop": 2, "addresses": ["198.51.100.7"], "lat": 50.0, "lon": 8.0},
-              {"hop": 5, "addresses": ["192.0.2.5"], "lat": 48.0, "lon": 11.0}]
-    out = live.add_placed(route, placed)
-    assert [h["hop"] for h in out] == [1, 2, 3, 4, 5]
-    assert out[1]["lat"] == 12.0 and out[1]["addresses"] == ["192.0.2.2", "198.51.100.7"]
-    assert out[4]["lat"] == 48.0
-
-
 def test_compare_and_export_use_the_session_figures():
     route = {"hops": _route_hops(), "origin": {}}
     body = live.route_for_export(route, {"hops": _snap_hops()})

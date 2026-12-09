@@ -333,19 +333,28 @@ class Controller(QObject):
                 f"over {len(ordered)} lookups")
 
     def _place_new(self, snap: dict):
-        """Place the first cycle's hops once, then only hops or addresses not
-        placed yet. One placement at a time; never every cycle."""
+        """Place the path after the first cycle, and again whenever a hop or an
+        address answers that is not placed yet. One placement at a time; never
+        every cycle."""
         if self.live_placing is not None and self.live_placing.isRunning():
             return
         route_hops = (self.live_route or {}).get("hops") or []
-        todo = live.as_hops(snap["hops"]) if self.live_route is None else live.unplaced(snap["hops"], route_hops)
-        if not todo:
+        if self.live_route is not None and not live.unplaced(snap["hops"], route_hops):
+            return
+        # The whole path is placed, every time something new answers, as a trace
+        # is: the engine's RTT check and neighbour inference need a hop's
+        # neighbours. Placing only the new hops let DB-IP put hop 12 of heise.de
+        # in Chicago between two Frankfurt hops (ODIN, 9 Dec 2026).
+        path = live.as_hops(snap["hops"])
+        if not path:
             return
         settings, origin, first = self.settings, self.origin, self.live_route is None
+        destination = snap.get("address")
 
         def job(on_line, on_progress, cancel, abandon=None, **_):
-            return run_async(analyse(todo, origin[:2] if origin else None,
-                                     sources=service.sources_for(settings)), abandon).to_dict()
+            return run_async(analyse(path, origin[:2] if origin else None,
+                                     sources=service.sources_for(settings), destination=destination),
+                             abandon).to_dict()
 
         task = Task(job, self)
         task.succeeded.connect(lambda body: self._placed(body, first))
@@ -354,10 +363,7 @@ class Controller(QObject):
         task.start()
 
     def _placed(self, body: dict, first: bool):
-        if first or self.live_route is None:
-            self.live_route = body
-        else:
-            self.live_route["hops"] = live.add_placed(self.live_route.get("hops") or [], body.get("hops") or [])
+        self.live_route = body
         target = self.live_target or ""
         self.w.map.set_route(self.live_route, destination=target, keep_view=not first)
         if self.live_snap is not None:
@@ -368,6 +374,15 @@ class Controller(QObject):
                                 "argv": None, "source": "watch", "origin_how": self.origin_how,
                                 "when": _dt.datetime.fromtimestamp(self.live_snap["started"]).astimezone()}
                 self._after_result()
+            elif self.current is not None and self.current.get("source") == "watch":
+                # Placed again: the offline summary (AS path, countries) follows the
+                # new placement; RIPE details already fetched are kept.
+                self.current["route"] = dict(self.live_route, hops=hops)
+                online = (self.current.get("insight") or {}).get("online")
+                self.current["insight"] = insight.offline(self.current["route"], self.settings)
+                if online is not None:
+                    self.current["insight"]["online"] = online
+                self.refresh_panels()
             self.w.update_watch(hops, self.live_snap, running=self.watching(), details=self._live_details())
             self.w.unplaced.set_hops(hops)
 
