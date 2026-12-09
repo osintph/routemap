@@ -467,8 +467,10 @@ class MainWindow(QMainWindow):
             w.setVisible(on)
         self.live.setVisible(not on and self.live.isVisible())
 
-    def show_watching(self, target: str) -> None:
+    def show_watching(self, target: str, argv: list[str] | None = None) -> None:
         self.setWindowTitle(f"{target} (live) - {DISPLAY_NAME}")
+        if argv:
+            self.set_tool_status(argv)          # not the last result's command line
         self.target.setText(target)
         self.set_live_mode(True)
         self.trace_button.setEnabled(False)

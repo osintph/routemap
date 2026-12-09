@@ -12,6 +12,11 @@ uses [Semantic Versioning](https://semver.org/).
   for now, because the site's consent tests do not pass on 1.64.
 
 ### Fixed
+- During Watch, and after a Ports test, the status bar still showed the command
+  of the run before (for example "tcp-paris 17 flows 92 probes" from Paths).
+  Watch now shows "icmp watch every N s" and Ports the ports it tested.
+- Stop pressed at the very moment Watch started raised an error and left the
+  session running.
 - **Watch placed a hop that Trace rejects.** A hop that first answered after the
   first cycle was placed on its own, without its neighbours, so the check that
   rules out a place the round-trip time cannot reach, and the placement from
