@@ -4,7 +4,12 @@ All notable changes to this project are documented here. The format is based
 on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.5.0-beta.6] - 2026-12-09
+
+A maintenance release. Quitting while something runs no longer crashes the app,
+Watch places hops as Trace does, a Ports result fills its pane, and dnspython
+moves to 2.9.2 for two advisories. The engine is routemap-engine 0.9.0, as in
+0.5.0-beta.5.
 
 ### Changed
 - Build and test tools: Nuitka 4.3.4, hatchling 1.33.0, setuptools 84.2.1, fonttools 4.68.0 and
