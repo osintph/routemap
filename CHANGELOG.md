@@ -25,6 +25,11 @@ uses [Semantic Versioning](https://semver.org/).
   the settings were saved. A Watch session running when you quit is kept in
   History, as Stop keeps it.
 
+### Security
+- filelock 4.2.1 to 4.3.0 in the SBOM tool's lock (requirements/audit.txt), for
+  GHSA-jcf5-mpj4-xfg8 and 29 more advisories fixed in 4.3.0. filelock is used
+  only by pip-audit when a release's SBOM is written; it is not in the app.
+
 ## [0.5.0-beta.5] - 2026-11-09
 
 Accuracy behind VPN and SASE clients. The engine is routemap-engine 0.9.0, which
