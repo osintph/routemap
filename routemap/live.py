@@ -66,21 +66,6 @@ def unplaced(snap_hops: list[dict], route_hops: list[dict]) -> list[Hop]:
     return out
 
 
-def add_placed(route_hops: list[dict], placed: list[dict]) -> list[dict]:
-    """Merge newly placed hop entries into the route: a new hop is added, an
-    existing one only gains the new addresses. Earlier placements never move."""
-    by_hop = {h["hop"]: h for h in route_hops}
-    for entry in placed:
-        mine = by_hop.get(entry["hop"])
-        if mine is None:
-            by_hop[entry["hop"]] = copy.deepcopy(entry)
-            continue
-        for a in entry.get("addresses") or []:
-            if a not in (mine.get("addresses") or []):
-                mine.setdefault("addresses", []).append(a)
-    return [by_hop[n] for n in sorted(by_hop)]
-
-
 def merge_hops(route_hops: list[dict], snap_hops: list[dict]) -> list[dict]:
     """The placed route's hops with the session's figures laid over them, one
     row per hop the session probed. Loss annotations come from the session."""

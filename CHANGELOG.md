@@ -12,6 +12,13 @@ uses [Semantic Versioning](https://semver.org/).
   for now, because the site's consent tests do not pass on 1.64.
 
 ### Fixed
+- **Watch placed a hop that Trace rejects.** A hop that first answered after the
+  first cycle was placed on its own, without its neighbours, so the check that
+  rules out a place the round-trip time cannot reach, and the placement from
+  neighbours, did not run. On heise.de, Watch put hop 12 (62.115.153.153) in
+  Chicago between two Frankfurt hops, where Trace puts it in Frankfurt. Watch
+  now places the whole path whenever something new answers, as Trace does, and
+  the route summary follows. Present since Watch came in 0.3.0-beta.1.
 - A Watch pause test failed now and then in CI: pausing lets the cycle in flight
   finish, and the test could count that cycle as a new one. The test now holds a
   cycle open while it pauses. The app did not change.
