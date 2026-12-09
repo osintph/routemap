@@ -173,10 +173,8 @@ PORTS_ONLY = {"address": "193.99.144.80", "cap": 32, "parallel": 4, "wait": 3.0,
 def state_ports_only(window: MainWindow):
     """Ports with no trace on screen: what the window does after Test ports."""
     from routemap import probes
-    window.ports_panel.set_ports(PORTS_ONLY, where="this computer")
-    window.ports_panel.expand(True)
-    window.summary.setText(f"<b>Ports to heise.de</b> <span style='color:gray'>· "
-                           f"{probes.ports_line(PORTS_ONLY)}</span>")
+    window.show_ports_result(PORTS_ONLY, f"<b>Ports to heise.de</b> <span style='color:gray'>· "
+                                         f"{probes.ports_line(PORTS_ONLY)}</span>")
 
 
 STATES = {

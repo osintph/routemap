@@ -16,7 +16,7 @@ import os
 from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtGui import QAction, QGuiApplication, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QFrame, QComboBox, QDockWidget, QHBoxLayout, QLabel, QLineEdit, QMainWindow,
-                               QProgressBar, QPushButton, QSplitter, QStatusBar, QVBoxLayout,
+                               QProgressBar, QPushButton, QStatusBar, QVBoxLayout,
                                QWidget)
 
 from routemap import service
@@ -28,6 +28,7 @@ from routemap.gui.mappane import MapPane
 from routemap.gui.panels import (DnsPanel, HistoryPanel, LiveOutput, PathsPanel, PortsPanel, ReversePanel,
                                  SourceStatus, UnplacedPanel)
 from routemap.gui.text import esc
+from routemap.gui.splitter import GripSplitter
 
 ORIGIN_APPROX = "approximate; wrong on a VPN or exit node"
 
@@ -113,7 +114,7 @@ class MainWindow(QMainWindow):
         self.notice.hide()
         outer.addWidget(self.notice)
 
-        self.splitter = QSplitter(Qt.Horizontal, central)
+        self.splitter = GripSplitter(Qt.Horizontal, central)
         self.map = MapPane(self.splitter)
         for view, kind in ((self.map.flat, "Route map"), (self.map.globe, "Route globe")):
             view.setAccessibleName(kind)
@@ -127,7 +128,7 @@ class MainWindow(QMainWindow):
         self.summary = QLabel(right)
         self.summary.setTextFormat(Qt.RichText)
         self.summary.setWordWrap(True)
-        self.right_split = QSplitter(Qt.Vertical, right)
+        self.right_split = GripSplitter(Qt.Vertical, right)
         self.insight = InsightPanel(self.right_split)
         self.insight.setAccessibleName("Route summary")
         table_box = QWidget(self.right_split)
@@ -170,6 +171,7 @@ class MainWindow(QMainWindow):
         right_layout.addLayout(summary_row)
         right_layout.addWidget(self.dns_panel)
         right_layout.addWidget(self.ports_panel)
+        self.right_layout = right_layout
         right_layout.addWidget(self.right_split, 1)
         right_layout.addWidget(self.paths)
         right_layout.addWidget(self.reverse)
@@ -375,6 +377,22 @@ class MainWindow(QMainWindow):
             shown = " ".join(parts[:-1] if len(parts) > 1 else parts)
             self.tool_label.setText(f"<code>{html.escape(shown)}</code>")
 
+    def show_ports_result(self, ports: dict, summary_html: str, *, where: str = "this computer") -> None:
+        """A Ports test with no trace on screen: the results fill the pane, with
+        no empty route summary or hop table beside them (ODIN, 9 Dec 2026)."""
+        self.table.set_hops([])
+        self.insight.clear()
+        self.details.hide()
+        self._ports_only(True)
+        self.ports_panel.set_ports(ports, where=where)
+        self.ports_panel.expand(True)
+        self.summary.setText(summary_html)
+
+    def _ports_only(self, on: bool) -> None:
+        self.right_split.setVisible(not on)
+        self.ports_panel.set_full(on)
+        self.right_layout.setStretchFactor(self.ports_panel, 1 if on else 0)
+
     def set_state(self, text: str = ""):
         self.state_label.setText(text)
 
@@ -395,6 +413,7 @@ class MainWindow(QMainWindow):
         self.unplaced.set_hops([])
         self.paths.set_paths(None, [])
         self.dns_panel.set_dns(None, None)
+        self._ports_only(False)
         self.ports_panel.set_ports(None)
         self.reverse.set_comparison(None, None)
         self.reverse_button.hide()
@@ -435,6 +454,7 @@ class MainWindow(QMainWindow):
         self.unplaced.set_hops([])
         self.paths.set_paths(None, [])
         self.dns_panel.set_dns(None, None)
+        self._ports_only(False)
         self.ports_panel.set_ports(None)
         self.reverse.set_comparison(None, None)
         self.reverse_button.hide()
@@ -481,6 +501,7 @@ class MainWindow(QMainWindow):
         self.unplaced.set_hops([])
         self.paths.set_paths(None, [])
         self.dns_panel.set_dns(None, None)
+        self._ports_only(False)
         self.ports_panel.set_ports(None)
         self.reverse.set_comparison(None, None)
         self.reverse_button.hide()
@@ -545,6 +566,7 @@ class MainWindow(QMainWindow):
         self.paths.set_paths(discovery, hops, trace_resolved=trace_resolved, ports=route.get("ports"))
         where = f"{agent} (agent)" if agent else ""
         self.dns_panel.set_dns(route.get("resolved"), route.get("dns"), where=where)
+        self._ports_only(False)
         self.ports_panel.set_ports(route.get("ports"), where=where or "this computer")
         self.unplaced.set_hops(hops)
         self.unplaced.expand(expand_unplaced)
