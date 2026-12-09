@@ -121,7 +121,10 @@ def _stop(app, w, c):
     w.close()
 
 
-def test_p_on_the_table_pauses_and_resumes(app, network):
+def test_p_on_the_table_pauses_and_resumes(app, network, monkeypatch):
+    # The test holds a cycle open; a cycle that outlasts its budget counts as a
+    # sleep gap, not a cycle (macOS runner, 4 of 20 runs). Not what this tests.
+    monkeypatch.setattr(watch, "GAP_SLACK", 3600.0)
     w, c = _running_session(app)
     w.table.setFocus()
     # Pausing stops new cycles, not the one in flight, and a finished cycle's
