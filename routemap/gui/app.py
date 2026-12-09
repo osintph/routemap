@@ -248,7 +248,7 @@ class Controller(QObject):
                 live.snapshot(sess, paused=holder["w"].paused)))
             holder["w"] = w
             self.watcher = w
-            if abandon.is_set():        # quit came before the Watch existed
+            if cancel.is_set():         # Stop or quit came before the Watch existed
                 w.stop()
             session = w.run()
             return {"snapshot": live.snapshot(session), "session": session.to_dict(),
@@ -262,7 +262,7 @@ class Controller(QObject):
         task.finished.connect(lambda: self.pause_shortcut.setEnabled(False))
         self.watch_task = task
         self.pause_shortcut.setEnabled(True)
-        self.w.show_watching(target)
+        self.w.show_watching(target, ["icmp", "watch", f"every {options.interval:g} s", target])
         if self.origin:
             self.w.map.set_origin(*self.origin)
         task.start()
@@ -503,7 +503,9 @@ class Controller(QObject):
 
     def stop(self):
         if self.watching():
-            self.watcher.stop()
+            if self.watcher is not None:
+                self.watcher.stop()
+            self.watch_task.stop()      # and the job stops a Watch it has not made yet
             self.w.statusBar().showMessage("Stopping the continuous trace…", 3000)
             return
         if self.busy():
@@ -1094,6 +1096,8 @@ class Controller(QObject):
                                agent=agent, trace_resolved=c.get("trace_resolved"), keep_view=True)
             return
         where = f"{agent} (agent)" if agent else "this computer"
+        ports = [str(r["port"]) for r in result["ports"].get("results") or []]
+        self.w.set_tool_status(["ports", ",".join(ports), target])   # not the last result's command line
         self.w.ports_panel.set_ports(result["ports"], where=where)
         self.w.ports_panel.expand(True)
         self.w.summary.setText(f"<b>Ports to {_html(target)}</b> <span style='color:gray'>· "
