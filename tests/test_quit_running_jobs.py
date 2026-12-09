@@ -44,7 +44,24 @@ CHILD = textwrap.dedent("""
 
     def start(self):
         original_start(self)
-        if mode == "network":
+        if mode == "watch":
+            from routemap_engine import probe, watch
+            probe._probe = lambda dst, ttl, seq, wait: (probe.Reply(f"192.0.2.{ttl}", 5.0 * ttl, ttl == 4)
+                                                        if ttl <= 4 else probe.Reply(None, None))
+            probe.available = lambda family=4: (True, "")
+            probe.resolve = lambda target, family="auto": "192.0.2.4"
+            watch.INTERVAL_MIN = 0.01
+            self.settings.live_interval = 0.02
+            self.w.target.setText("example.net")
+            self.watch()
+
+            def cycles():
+                if self.live_snap and self.live_snap["cycles"] >= 3:
+                    started.set()
+                else:
+                    QTimer.singleShot(20, cycles)
+            QTimer.singleShot(20, cycles)
+        elif mode == "network":
             async def never_answers():
                 started.set()
                 await asyncio.sleep(120)
@@ -60,6 +77,9 @@ CHILD = textwrap.dedent("""
             gui.Task(job, self).start()
 
         def close():
+            if mode == "watch" and not started.is_set():
+                QTimer.singleShot(50, close)
+                return
             assert started.wait(20), "the job did not start"
             print("closing", time.monotonic(), flush=True)
             self.w.close()
@@ -144,3 +164,15 @@ def test_every_task_belongs_to_the_controller():
         parent = node.args[1] if len(node.args) > 1 else next(
             (k.value for k in node.keywords if k.arg == "parent"), None)
         assert isinstance(parent, ast.Name) and parent.id == "self", f"{where}: Task(...) not parented to self"
+
+
+def test_a_watch_stopped_by_quitting_is_kept_in_history(tmp_path):
+    """Stop keeps a Watch session in History; quitting during Watch keeps it too."""
+    import json
+    done, _elapsed = _run_child("watch", tmp_path)
+    assert done.returncode == 0, f"exit {done.returncode}\n{done.stdout}\n{done.stderr[-3000:]}"
+    history = json.loads((tmp_path / "cfg" / "history.json").read_text(encoding="utf-8"))
+    entries = history if isinstance(history, list) else history.get("entries", [])
+    watch = [e for e in entries if e.get("source") == "watch"]
+    assert watch and watch[0]["target"] == "example.net"
+    assert watch[0]["session"]["cycles"] >= 3

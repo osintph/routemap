@@ -371,9 +371,9 @@ class Controller(QObject):
             self.w.update_watch(hops, self.live_snap, running=self.watching(), details=self._live_details())
             self.w.unplaced.set_hops(hops)
 
-    def _watch_done(self, result: dict):
+    def _watch_record(self, result: dict):
+        """A finished session as (snapshot, session, target, route, argv)."""
         snap, session = result["snapshot"], result["session"]
-        self.live_snap = snap
         target = self.live_target or snap["target"]
         route = live.route_for_export(self.live_route or {"hops": [], "origin": {}, "warnings": [],
                                                            "parser": "traceroute",
@@ -381,6 +381,24 @@ class Controller(QObject):
                                                            "target": target, "hoiho_ruleset_date": None},
                                       snap)
         argv = ["icmp", "watch", f"every {snap['interval']:g} s", target]
+        return snap, session, target, route, argv
+
+    def _keep_watch_session(self, result: dict, route: dict, argv: list, target: str) -> bool:
+        """Into History, when Settings keeps stopped sessions and a cycle ran."""
+        snap, session = result["snapshot"], result["session"]
+        if not (self.settings.live_keep_history and snap["cycles"]):
+            return False
+        entry = config.history_entry(route, target=target, trace_text="", argv=argv, source="watch",
+                                     session=session)
+        entry["origin_how"] = self.origin_how
+        if result.get("interface"):
+            entry["interface"] = netnotes.stored(result["interface"])
+        config.add_history(entry, self.settings)
+        return True
+
+    def _watch_done(self, result: dict):
+        snap, session, target, route, argv = self._watch_record(result)
+        self.live_snap = snap
         kept = (self.current or {}).get("insight") if (self.current or {}).get("source") == "watch" else None
         self.current = {"route": route, "target": target, "trace_text": "", "argv": argv, "source": "watch",
                         "origin_how": self.origin_how, "session": session,
@@ -397,13 +415,7 @@ class Controller(QObject):
         self.w.end_watch()
         self.w.statusBar().showMessage(f"Continuous trace ended after {snap['cycles']} cycles.", 8000)
         self._refresh_notices(fresh=True)
-        if self.settings.live_keep_history and snap["cycles"]:
-            entry = config.history_entry(route, target=target, trace_text="", argv=argv, source="watch",
-                                         session=session)
-            entry["origin_how"] = self.origin_how
-            if result.get("interface"):
-                entry["interface"] = netnotes.stored(result["interface"])
-            config.add_history(entry, self.settings)
+        if self._keep_watch_session(result, route, argv, target):
             self.refresh_history()
         self._refresh_compare_actions()
 
@@ -1760,6 +1772,7 @@ class Controller(QObject):
         of this controller) and wait for them, at most *timeout* seconds for all.
         True when none is still running. A job still running after that must
         not meet Python's finalization (see workers.exit_now and run_gui)."""
+        watch = self.watch_task if self.watching() else None
         if self.watcher is not None:
             self.watcher.stop()
         tasks = self.findChildren(Task)
@@ -1768,6 +1781,15 @@ class Controller(QObject):
         deadline = time.monotonic() + timeout
         for task in tasks:
             task.wait(max(0, int((deadline - time.monotonic()) * 1000)))
+        # A Watch stopped by quitting is kept as Stop keeps it: the session is
+        # written to History here, before any exit (its signals are not sent).
+        if watch is not None and not watch.isRunning() and watch.result is not None:
+            try:
+                snap, _session, target, route, argv = self._watch_record(watch.result)
+                self._keep_watch_session(watch.result, route, argv, target)
+            except Exception:  # noqa: BLE001 - quitting goes on; History keeps what it had
+                pass
+            watch.result = None
         return not any(task.isRunning() for task in tasks)
 
 
