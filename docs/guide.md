@@ -326,7 +326,9 @@ target, not a port scanner, and ranges are refused. On Windows an unanswered
 port is given up after about a second (Windows sends one connection attempt
 and waits for its first retransmission timer); the result says so. Turn on
 **Test these ports with every trace** to add the test to each trace (off by
-default). The PNG never shows port results.
+default). With no trace on screen the results fill the right-hand pane; a long
+result wraps, and its full text is also its tooltip. The PNG never shows port
+results.
 
 Next to a Paths run, the port test tells "not reached" apart: if port 443
 answers, the target is up and the routers in between are what is silent.
@@ -371,8 +373,9 @@ settings, and says so when Paths cannot run.
 hop once per cycle, with the built-in ICMP prober and no administrator rights.
 The hop table switches to the mtr columns: Loss, Sent, Last, Avg, Best, Worst
 and StDev (the standard deviation of the answered RTTs, the jitter). The map is
-drawn from the first full cycle; later cycles only add hops that were not there
-before, so nothing is looked up again every second.
+drawn from the first full cycle. When a hop or a router answers that was not
+there before, the whole path is placed again, as a trace places it, so a new hop
+is checked against its neighbours; nothing is looked up again every second.
 
 Under the table, the **ping plot** shows the selected hop (solid line) and the
 destination (dashed) over the last 5 minutes; the keys 1 to 4 choose 5 minutes,
