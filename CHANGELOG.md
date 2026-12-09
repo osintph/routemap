@@ -4,7 +4,7 @@ All notable changes to this project are documented here. The format is based
 on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [Semantic Versioning](https://semver.org/).
 
-## [0.5.0-beta.6] - 2026-12-09
+## [0.5.0-beta.6] - 2026-12-10
 
 A maintenance release. Quitting while something runs no longer crashes the app,
 Watch places hops as Trace does, a Ports result fills its pane, and dnspython
