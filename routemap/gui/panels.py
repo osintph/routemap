@@ -197,6 +197,91 @@ class PathsPanel(_Collapsible):
         self.toggle.setEnabled(True)
 
 
+class DomainPanel(_Collapsible):
+    """A domain trace (0.6.0): one row per address traced, in its route's
+    colour, with its role, names, AS, destination, hop count, whether it was
+    reached and its RPKI state; below it, every address not traced and why.
+    Choosing a row shows that route alone on the map, as Paths does."""
+
+    routeSelected = Signal(object)       # an index into the traced addresses, or None for all
+
+    def __init__(self, parent=None):
+        from routemap import domaintrace
+        super().__init__(domaintrace.SUMMARY_HEADERS, [56, 150, 120, 170, 120, 40, 90], parent, height=220)
+        self.setAccessibleName("Domain addresses")
+        self.list.itemSelectionChanged.connect(self._selected)
+        self.list.itemClicked.connect(self._clicked)
+        self._changed = False
+        self.skipped = _Collapsible(domaintrace.NOT_TRACED_HEADERS, [56, 150, 120], self, height=150)
+        self.skipped.setAccessibleName("Addresses not traced")
+        self.layout().addWidget(self.skipped)
+        self.set_domain(None)
+
+    def _selected(self):
+        self._changed = True
+        items = self.list.selectedItems()
+        self.routeSelected.emit(items[0].data(0, Qt.UserRole) if items else None)
+
+    def _clicked(self, item):
+        """A click on the row already shown alone shows every route again."""
+        if not self._changed and item.isSelected():
+            self.list.clearSelection()
+        self._changed = False
+
+    def set_domain(self, block: dict | None, rpki: dict | None = None, *, running: bool = False):
+        from routemap import domaintrace
+        selected = self.list.selectedItems()
+        keep = selected[0].data(0, Qt.UserRole) if selected else None
+        self.list.blockSignals(True)
+        self.list.clear()
+        self.skipped.list.clear()
+        self.setVisible(bool(block))
+        if not block:
+            self.list.blockSignals(False)
+            return
+        for row in domaintrace.summary_rows(block, rpki):
+            item = QTreeWidgetItem(domaintrace.summary_cells(row))
+            item.setData(0, Qt.UserRole, row["index"])
+            item.setForeground(0, theme.path_color(theme.current(), row["index"]))
+            item.setTextAlignment(5, Qt.AlignRight | Qt.AlignVCenter)
+            for col, text in enumerate(domaintrace.summary_cells(row)):
+                if text:
+                    item.setToolTip(col, html.escape(text))
+            self.list.addTopLevelItem(item)
+            if keep == row["index"]:
+                item.setSelected(True)
+        self.list.blockSignals(False)
+        traced = len(block.get("addresses") or [])
+        skipped = block.get("not_traced") or []
+        word = "address" if traced == 1 else "addresses"
+        self.toggle.setText(f"Domain {block.get('name')}: {traced} {word} traced"
+                            + (f", {len(skipped)} not traced" if skipped else "")
+                            + (" (tracing)" if running else ""))
+        notes = ["Resolved by this computer: " + domaintrace.resolver_text(block) + ".",
+                 "Choose a row to show that route alone; choose it again to show all."]
+        notes += [t + "." for t in domaintrace.errors_text(block)]
+        self.note.setText("<span style='color:gray'>" + "<br>".join(html.escape(n) for n in notes) + "</span>")
+        for item_ in skipped:
+            cells = domaintrace.not_traced_cells(item_, family=block.get("family") or "auto")
+            item = QTreeWidgetItem(cells)
+            for col, text in enumerate(cells):
+                if text:
+                    item.setToolTip(col, html.escape(text))
+            self.skipped.list.addTopLevelItem(item)
+        self.skipped.setVisible(bool(skipped))
+        self.skipped.toggle.setText(f"Not traced: {len(skipped)}")
+        self._expand(self.toggle.isChecked())
+        self.skipped.setVisible(self.toggle.isChecked() and bool(skipped))
+
+    def _expand(self, on: bool):
+        super()._expand(on)
+        if hasattr(self, "skipped"):
+            self.skipped.setVisible(on and self.skipped.list.topLevelItemCount() > 0)
+
+    def clear_selection(self):
+        self.list.clearSelection()
+
+
 class DnsPanel(_Collapsible):
     """DNS response timing (0.5.0-beta.1): each lookup of the target, through
     the system resolver and the resolvers in Settings > Probes."""

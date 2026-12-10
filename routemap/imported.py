@@ -28,10 +28,11 @@ from routemap_engine.parse import PARSER_LABELS
 # 8 MB: an 8-hour continuous session with its plot data is about 4 MB (RM-12).
 MAX_FILE_BYTES = 8_000_000
 MAX_TEXT = 300
-FORMAT_VERSION = 5            # the newest export this version reads (service.EXPORT_FORMAT_VERSION)
+FORMAT_VERSION = 6            # the newest export this version reads: 6 is a domain trace (0.6.0)
+PLAIN_FORMAT_VERSION = 5      # the newest plain route export (service.EXPORT_FORMAT_VERSION)
 MAX_ITEMS = 512
 MAX_TRACE_TEXT = 256_000
-SOURCES = ("local", "paste", "file", "atlas", "watch", "paths", "agent", "agent-paths")
+SOURCES = ("local", "paste", "file", "atlas", "watch", "paths", "agent", "agent-paths", "domain")
 ORIGIN_HOWS = ("auto", "city", "coords", "map", "ip", "agent-city", "agent-ip")
 _HOSTNAME = re.compile(r"[A-Za-z0-9_.:-]{1,253}")
 _WHEN = re.compile(r"\d{4}-\d\d-\d\dT[\d:.]+(?:Z|[+-]\d\d:?\d\d)?")
@@ -428,12 +429,18 @@ def interface(data) -> dict | None:
 
 def export(document) -> dict:
     """What the app shows from a route export: the rebuilt route, the target, the
-    trace text and how it was made. The saved insight is not kept."""
+    trace text and how it was made. The saved insight is not kept. Format 6
+    is a domain trace and opens only with "kind": "domain"."""
     if not isinstance(document, dict) or "route" not in document:
         raise ImportRejected("that JSON file is not a route export")
     version = document.get("format_version")
     if isinstance(version, int) and not isinstance(version, bool) and version > FORMAT_VERSION:
         raise NewerFormat(version)
+    is_domain = version == FORMAT_VERSION and not isinstance(version, bool)
+    if is_domain and document.get("kind") != "domain":
+        raise ImportRejected("that export is format 6 but not a domain trace")
+    if is_domain and not isinstance(document.get("domain"), dict):
+        raise ImportRejected("that domain trace export has no domain block")
     rebuilt = route(document["route"])
     trace = document.get("trace") if isinstance(document.get("trace"), dict) else {}
     when = document.get("exported_at")
@@ -449,7 +456,73 @@ def export(document) -> dict:
         "reverse": reverse(document.get("reverse")) if "reverse" in document else None,
         "agent": agent(document.get("agent")) if "agent" in document else None,
         "interface": interface(document.get("interface")) if "interface" in document else None,
+        "domain": domain(document["domain"]) if is_domain else None,
     }
+
+
+# ------------------------------------------------------------- domain (0.6.0) ---
+
+DOMAIN_ROLES = ("web", "mail", "dns")
+DOMAIN_REASONS = ("limit", "family", "private", "no_address", "lookup_failed", "budget", "null_mx", "stopped",
+                  "failed", "no_route_family")
+DOMAIN_RESOLVER_KEYS = ("A", "AAAA", "MX", "NS")
+DOMAIN_MAX_ADDRESSES = 16
+RPKI_STATES = ("valid", "unknown", "invalid", "invalid_asn", "invalid_length")
+
+
+def _names(value) -> list[str]:
+    return [t for t in (_target(v) for v in (value if isinstance(value, list) else [])[:16]) if t]
+
+
+def _roles(value) -> list[str]:
+    return [r for r in (value if isinstance(value, list) else [])[:3] if r in DOMAIN_ROLES]
+
+
+def domain(data) -> dict:
+    """A domain trace's block (0.6.0) rebuilt: every value checked as the
+    route's are, every route through route(). Raises ImportRejected when no
+    traced address is left."""
+    if not isinstance(data, dict):
+        raise ImportRejected("the domain block is not an object")
+    addresses = []
+    for a in (data.get("addresses") if isinstance(data.get("addresses"), list) else [])[:DOMAIN_MAX_ADDRESSES]:
+        if not isinstance(a, dict) or _address(a.get("address")) is None:
+            continue
+        trace = a.get("trace") if isinstance(a.get("trace"), dict) else {}
+        rpki = a.get("rpki") if a.get("rpki") in RPKI_STATES else None
+        addresses.append({
+            "address": _address(a.get("address")),
+            "family": a.get("family") if a.get("family") in (4, 6) and not isinstance(a.get("family"), bool)
+            else (6 if ":" in a["address"] else 4),
+            "roles": _roles(a.get("roles")), "hostnames": _names(a.get("hostnames")),
+            "mx_preference": _int(a.get("mx_preference"), 0, 65535),
+            "reached": a.get("reached") is True, "stopped": a.get("stopped") is True,
+            "argv": argv(trace.get("argv")),
+            "trace_text": text(trace.get("text"), MAX_TRACE_TEXT, newlines=True) or "",
+            "route": route(a.get("route")),
+            "rpki": rpki,
+        })
+    if not addresses:
+        raise ImportRejected("the domain trace has no traced address")
+    not_traced = []
+    for n in (data.get("not_traced") if isinstance(data.get("not_traced"), list) else [])[:MAX_ITEMS]:
+        if not isinstance(n, dict) or n.get("reason") not in DOMAIN_REASONS:
+            continue
+        not_traced.append({"reason": n["reason"], "roles": _roles(n.get("roles")),
+                           "hostnames": _names(n.get("hostnames")), "address": _address(n.get("address")),
+                           "detail": text(n.get("detail"), MAX_TEXT) or ""})
+    resolvers = data.get("resolvers") if isinstance(data.get("resolvers"), dict) else {}
+    family = data.get("family") if data.get("family") in ("auto", "4", "6") else "auto"
+    return {"name": _target(data.get("name")) or "", "family": family, "resolved_with": "system",
+            "resolvers": {k: t for k in DOMAIN_RESOLVER_KEYS if (t := text(resolvers.get(k), 64))},
+            "errors": [t for t in (text(e, MAX_TEXT) for e in (data.get("errors") if isinstance(data.get("errors"),
+                                                                                              list) else [])[:8]) if t],
+            "addresses": addresses, "not_traced": not_traced}
+
+
+def domain_rpki(block: dict) -> dict:
+    """The RPKI states a domain export or history entry kept, by address."""
+    return {a["address"]: a["rpki"] for a in block.get("addresses") or [] if a.get("rpki")}
 
 
 def history_entry(entry) -> dict | None:
@@ -476,4 +549,20 @@ def history_entry(entry) -> dict | None:
             "session": session(entry.get("session")) if "session" in entry else None,
             "reverse": reverse(entry.get("reverse")) if "reverse" in entry else None,
             "agent": agent(entry.get("agent")) if "agent" in entry else None,
-            "interface": interface(entry.get("interface")) if "interface" in entry else None}
+            "interface": interface(entry.get("interface")) if "interface" in entry else None,
+            "domain": _history_domain(entry.get("domain")) if "domain" in entry else None}
+
+
+def _history_domain(data) -> dict | None:
+    """A history entry's domain block: the block as the app keeps it (each
+    address's route and trace inline), rebuilt; None when it cannot be."""
+    if not isinstance(data, dict):
+        return None
+    addresses = []
+    for a in data.get("addresses") if isinstance(data.get("addresses"), list) else []:
+        if isinstance(a, dict):
+            addresses.append(dict(a, trace={"argv": a.get("argv"), "text": a.get("trace_text")}))
+    try:
+        return domain(dict(data, addresses=addresses))
+    except ImportRejected:
+        return None

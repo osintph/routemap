@@ -26,8 +26,10 @@ each step added, and a comparison with an earlier run.
 (Paris traceroute and the multipath detection algorithm, at most 20 probes a
 second), each with its own loss and latency. **Reverse trace** asks a RIPE
 Atlas probe near the target to trace back to you and compares the two
-directions. **Watch** traces continuously, mtr style. All of it over IPv4 or
-IPv6.
+directions. **Watch** traces continuously, mtr style. **Domain** traces the
+addresses a domain uses for web, mail (MX) and DNS (NS), at most 8, and shows
+them on one map, each route in its own colour, with a summary table. All of it
+over IPv4 or IPv6.
 
 Export a result as PNG, PDF or JSON, or as an **HTML report**: one file that
 anyone can open in a browser, offline and without Route Map, which fetches

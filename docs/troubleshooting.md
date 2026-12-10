@@ -166,3 +166,17 @@ filtered there.
 
 Unanswered hops each wait for a timeout. **Settings > Trace > Give up after**
 caps one trace; the default flags already use short waits.
+
+## A domain trace lists addresses as "not traced"
+
+Each has its reason. "Limit of 8 addresses reached": the domain has more; each
+host gets one address of each IP version first, then the rest in order.
+"No IPv6 on this computer": this network has no IPv6 route, so IPv6
+addresses take no place; the IPv4 ones are traced instead. "IPv6 address; the trace is set to
+IPv4 only" (or the reverse): Settings > Trace > IP version. "Private or
+reserved address": a record pointing into a private network, never traced.
+"Lookup failed" or "the time for the lookup was spent": this computer's DNS
+server did not answer in time; try again, or check the server named under the
+Domain panel. "The trace failed": the tool's own message follows, for example
+a route that exists but answers nothing. "Null MX": the domain says it
+accepts no mail.

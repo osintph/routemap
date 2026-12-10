@@ -38,7 +38,8 @@ def steps(system: str | None = None) -> list[dict]:
          "text": "Type a host name or address and press Trace, or open a saved traceroute with "
                  "File › Open Trace. A trace takes a few seconds and times the DNS lookup. Watch "
                  "keeps tracing, mtr style, with a ping plot; Paths finds the paths a load "
-                 f"balancer uses; Ports tests a few TCP ports. A server added in {where} › Agents "
+                 "balancer uses; Ports tests a few TCP ports; Domain traces a domain's web, mail and "
+                 f"DNS servers together. A server added in {where} › Agents "
                  "appears in the From list, to run them there over your ssh."},
         {"key": "map", "title": "Read the map", "target": "map",
          "text": "Each dot is a hop. A line changes colour as the time between two hops grows; grey "

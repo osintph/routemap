@@ -25,12 +25,17 @@ from routemap.gui.hoptable import HopTable
 from routemap.gui.insightpanel import HopDetails, InsightPanel
 from routemap.gui.livepanel import ChangeList, LiveBar, PingPlot
 from routemap.gui.mappane import MapPane
-from routemap.gui.panels import (DnsPanel, HistoryPanel, LiveOutput, PathsPanel, PortsPanel, ReversePanel,
+from routemap.gui.panels import (DnsPanel, DomainPanel, HistoryPanel, LiveOutput, PathsPanel, PortsPanel, ReversePanel,
                                  SourceStatus, UnplacedPanel)
 from routemap.gui.text import esc
 from routemap.gui.splitter import GripSplitter
 
 ORIGIN_APPROX = "approximate; wrong on a VPN or exit node"
+
+
+DOMAIN_TIP = ("Trace the addresses a domain uses: its own (web), its mail servers (MX) and its name "
+              "servers (NS), at most 8, two at a time, shown together (Ctrl+Shift+D)")
+DOMAIN_REMOTE_TIP = "Domain traces run from this computer only"
 
 
 class MainWindow(QMainWindow):
@@ -93,6 +98,9 @@ class MainWindow(QMainWindow):
         self.watch_button.setToolTip("Trace continuously: every hop probed once a cycle, mtr style "
                                      "(Ctrl+Shift+W)")
         self.watch_button.setMinimumHeight(30)
+        self.domain_button = QPushButton("Domain", central)
+        self.domain_button.setToolTip(DOMAIN_TIP)
+        self.domain_button.setMinimumHeight(30)
         self.target.returnPressed.connect(self.trace_button.click)
         bar.addWidget(self.target, 1)
         bar.addWidget(self.busy, 0, Qt.AlignVCenter)
@@ -101,6 +109,7 @@ class MainWindow(QMainWindow):
         bar.addWidget(self.paths_button)
         bar.addWidget(self.ports_button)
         bar.addWidget(self.watch_button)
+        bar.addWidget(self.domain_button)
         outer.addLayout(bar)
 
         # Not a dialog: a result behind a tunnel is still a result.
@@ -159,6 +168,7 @@ class MainWindow(QMainWindow):
         self.live = LiveOutput(right)
         self.unplaced = UnplacedPanel(right)
         self.paths = PathsPanel(right)
+        self.domain_panel = DomainPanel(right)
         self.dns_panel = DnsPanel(right)
         self.ports_panel = PortsPanel(right)
         self.reverse = ReversePanel(right)
@@ -175,6 +185,7 @@ class MainWindow(QMainWindow):
         right_layout.addWidget(self.ports_panel)
         self.right_layout = right_layout
         right_layout.addWidget(self.right_split, 1)
+        right_layout.addWidget(self.domain_panel)
         right_layout.addWidget(self.paths)
         right_layout.addWidget(self.reverse)
         right_layout.addWidget(self.live)
@@ -273,6 +284,8 @@ class MainWindow(QMainWindow):
         self.act_reverse.setEnabled(False)
         self.act_reverse.triggered.connect(self.reverse_button.click)
         self.act_watch = QAction("Watch Continuously", self, shortcut=QKeySequence("Ctrl+Shift+W"))
+        self.act_domain = QAction("Trace a Domain", self, shortcut=QKeySequence("Ctrl+Shift+D"))
+        self.act_domain.triggered.connect(self.domain_button.click)
         self.act_reset_live = QAction("Reset Counters", self)
         self.act_reset_live.setEnabled(False)
         self.act_atlas = QAction("Trace from a RIPE Atlas Probe…", self)
@@ -284,6 +297,7 @@ class MainWindow(QMainWindow):
         trace_menu.addAction(self.act_trace)
         trace_menu.addAction(self.act_paths)
         trace_menu.addAction(self.act_watch)
+        trace_menu.addAction(self.act_domain)
         trace_menu.addAction(self.act_stop)
         trace_menu.addAction(self.act_reset_live)
         trace_menu.addSeparator()
@@ -403,6 +417,8 @@ class MainWindow(QMainWindow):
         self.trace_button.setText("Stop" if running else "Trace")
         for button in (self.paths_button, self.ports_button):
             button.setEnabled(not running)
+        self.domain_button.setEnabled(not running and not self.agent_name())
+        self.act_domain.setEnabled(self.domain_button.isEnabled())
         self.origin_picker.setEnabled(not running)
 
     # ---------------------------------------------------------------- states ---
@@ -414,6 +430,7 @@ class MainWindow(QMainWindow):
         self.table.set_hops([])
         self.unplaced.set_hops([])
         self.paths.set_paths(None, [])
+        self.domain_panel.set_domain(None)
         self.dns_panel.set_dns(None, None)
         self._ports_only(False)
         self.ports_panel.set_ports(None)
@@ -455,6 +472,7 @@ class MainWindow(QMainWindow):
         self.table.set_hops([])
         self.unplaced.set_hops([])
         self.paths.set_paths(None, [])
+        self.domain_panel.set_domain(None)
         self.dns_panel.set_dns(None, None)
         self._ports_only(False)
         self.ports_panel.set_ports(None)
@@ -502,6 +520,7 @@ class MainWindow(QMainWindow):
         self.table.set_hops([])
         self.unplaced.set_hops([])
         self.paths.set_paths(None, [])
+        self.domain_panel.set_domain(None)
         self.dns_panel.set_dns(None, None)
         self._ports_only(False)
         self.ports_panel.set_ports(None)
@@ -546,12 +565,27 @@ class MainWindow(QMainWindow):
         self.origin_picker.setVisible(bool(names))
         self.origin_picker.blockSignals(False)
 
+    def show_domain(self, domain: dict | None, *, running: bool = False):
+        """A domain trace's panel and its routes on the map; None clears both."""
+        from routemap.gui.mapview import domain_view
+        if not domain:
+            self.domain_panel.set_domain(None)
+            self.map.set_domain(None)
+            return
+        self.domain_panel.set_domain(domain["block"], domain.get("rpki"), running=running)
+        self.domain_panel.expand(True)
+        self.map.set_domain(domain_view(domain["block"]), domain.get("selected"))
+
     def agent_name(self) -> str | None:
         return self.origin_picker.currentData() if self.origin_picker.count() > 1 else None
 
     def show_result(self, route: dict, target: str, argv: list[str] | None,
                     expand_unplaced: bool = False, trace_text: str | None = None,
-                    keep_view: bool = False, agent: str | None = None, trace_resolved: dict | None = None):
+                    keep_view: bool = False, agent: str | None = None, trace_resolved: dict | None = None,
+                    domain: dict | None = None):
+        """*domain* (0.6.0): a domain trace, {"block", "selected", "rpki"}; its
+        panel is filled and the map shows its routes; *route* is the one chosen
+        (or the first)."""
         hops = route.get("hops") or []
         placed = sum(1 for h in hops if h.get("lat") is not None)
         self.setWindowTitle(f"{target} - {DISPLAY_NAME}")
@@ -577,6 +611,7 @@ class MainWindow(QMainWindow):
         self.map.clear_overlays()
         self.reverse.set_comparison(None, None)
         self.map.set_route(route, destination=target, keep_view=keep_view)
+        self.show_domain(domain)
         # Every value from the route is escaped: a route can come from a file.
         warnings = "".join(f"<br><span style='color:#b7791f'>{html.escape(str(w))}</span>"
                            for w in route.get("warnings") or [])

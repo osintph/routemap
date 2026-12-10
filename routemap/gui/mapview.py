@@ -921,6 +921,100 @@ def draw_reverse(scene: QGraphicsScene, reverse_route: dict, comparison: dict | 
     return items
 
 
+def domain_view(block: dict) -> dict:
+    """What the map draws of a domain trace's block: its name, each traced
+    address's route, and its legend label ("web 192.0.2.80 example.org")."""
+    from routemap import domaintrace
+    addresses = block.get("addresses") or []
+    return {"name": block.get("name") or "",
+            "routes": [a.get("route") or {"hops": []} for a in addresses],
+            "labels": [domaintrace.route_label(a) for a in addresses]}
+
+
+def domain_segments(domain: dict) -> tuple[list[dict], list[dict]]:
+    """A domain trace's routes (0.6.0) as steps and ends. Steps are
+    {"index", "a", "b"}, origin to each placed hop in turn, (lat, lon); ends
+    are {"index", "at", "label"}, each route's last placed hop. *domain* is
+    {"name", "routes", "labels"}."""
+    steps: list[dict] = []
+    ends: list[dict] = []
+    labels = domain.get("labels") or []
+    for index, route in enumerate(domain.get("routes") or []):
+        origin = route.get("origin") or {}
+        prev = (origin["lat"], origin["lon"]) if origin.get("lat") is not None else None
+        last = None
+        for hop in route.get("hops") or []:
+            here = _point(hop)
+            if here is None:
+                continue
+            if prev is not None:
+                # Longitudes kept continuous, as route_groups does: a route
+                # across the Pacific runs on over the repeated land.
+                lat, lon = here
+                while lon - prev[1] > 180:
+                    lon -= 360
+                while lon - prev[1] < -180:
+                    lon += 360
+                here = (lat, lon)
+                if here != prev:
+                    steps.append({"index": index, "a": prev, "b": here})
+            prev = last = here
+        if last is not None:              # also when it ends where it starts (anycast near the origin)
+            ends.append({"index": index, "at": last, "label": labels[index] if index < len(labels) else ""})
+    return steps, ends
+
+
+def _grow(rect: QRectF, *points) -> QRectF:
+    for lat, lon in points:
+        here = QRectF(to_scene(lon, lat), QSize(1, 1))
+        rect = here if rect.isNull() else rect.united(here)
+    return rect
+
+
+def domain_legend_rows(domain: dict, pal: theme.Palette) -> list:
+    """The legend of a domain trace: one line per route, in its colour."""
+    rows: list = [("title", f"Domain {domain.get('name') or ''}".strip())]
+    for index, label in enumerate((domain.get("labels") or [])[:8]):
+        rows.append(("line", (theme.path_color(pal, index), f"{index + 1}  {label}")))
+    return rows
+
+
+def draw_domain(scene: QGraphicsScene, domain: dict, palette: theme.Palette, size: float = 1.0) -> tuple:
+    """Every route of a domain trace in its own colour, with its number at
+    its destination (numbers at one place sit side by side), and the origin.
+    Returns (the rect to fit, the items added)."""
+    items: list = []
+    rect = QRectF()
+    steps, ends = domain_segments(domain)
+    routes = domain.get("routes") or []
+    if routes:
+        origin = (routes[0].get("origin") or {})
+        if origin.get("lat") is not None:
+            fake = {"origin": origin, "hops": []}
+            rect, items = draw_route(scene, fake, palette, size=size)
+    for seg in steps:
+        pen = QPen(theme.path_color(palette, seg["index"]), 2.4 * size)
+        pen.setCosmetic(True)
+        pen.setCapStyle(Qt.RoundCap)
+        arc = _arc_item(seg["a"], seg["b"], pen, 6)
+        scene.addItem(arc)
+        items.append(arc)
+        rect = _grow(rect, seg["a"], seg["b"])
+    together: dict = {}
+    for end in ends:
+        together.setdefault(end["at"], []).append(end["index"])
+        rect = _grow(rect, end["at"])
+    for end in ends:
+        group = together[end["at"]]
+        color = theme.path_color(palette, end["index"])
+        chip = _Chip(str(end["index"] + 1), color, palette, tooltip=end["label"],
+                     dx=19.0 * (group.index(end["index"]) - (len(group) - 1) / 2))
+        chip.setPos(to_scene(end["at"][1], end["at"][0]))
+        scene.addItem(chip)
+        items.append(chip)
+    return rect, items
+
+
 class MapView(QGraphicsView):
     """The interactive map.
 
@@ -951,6 +1045,8 @@ class MapView(QGraphicsView):
         self.ghost: dict | None = None        # an earlier run, drawn faint under the route
         self.marks: dict | None = None        # hop -> diff mark, for the route
         self.selected_path: str | None = None  # a path discovery's path shown alone (0.4.0)
+        self.domain: dict | None = None       # a domain trace's routes, all shown when none is chosen (0.6.0)
+        self.domain_selected: int | None = None
         self.reverse_route: dict | None = None  # a reverse trace over the route, and its comparison
         self.reverse_cmp: dict | None = None
         self.detail_items: list = []          # the 1:10m world, built on first zoom-in
@@ -1203,7 +1299,11 @@ class MapView(QGraphicsView):
         self._clear_route_layer()
         self.route_rect = QRectF()
         self.ghost_markers = []
-        if self.route is not None:
+        if self.domain is not None and self.domain_selected is None:
+            self.route_rect, self.items_ = draw_domain(self.scene(), self.domain, self.palette_)
+            self._fill_domain_legend()
+            self.legend.show()
+        elif self.route is not None:
             ghost_items = []
             if self.ghost is not None:
                 ghost_rect, ghost_items = draw_route(self.scene(), self.ghost, self.palette_, None,
@@ -1312,6 +1412,31 @@ class MapView(QGraphicsView):
         if path_id != self.selected_path:
             self.selected_path = path_id
             self._draw_route_layer()
+
+    def set_domain(self, domain: dict | None, selected: int | None = None):
+        """A domain trace's routes (0.6.0): all of them in their colours, or,
+        with *selected*, the route on screen alone (set with set_route)."""
+        self.domain, self.domain_selected = domain, selected
+        self._draw_route_layer()
+
+    def _fill_domain_legend(self):
+        self._fill_legend([])
+        while self.legend_layout.count():
+            old = self.legend_layout.takeAt(0).widget()
+            if old is not None:
+                old.hide()
+                old.setParent(None)
+                old.deleteLater()
+        for kind, value in domain_legend_rows(self.domain, self.palette_):
+            if kind == "title":
+                self.legend_layout.addWidget(markup(f"<b>{html.escape(value)}</b>"))
+            else:
+                self.legend_layout.addWidget(self._swatch_row(value[0], value[1]))
+        for i in range(self.legend_layout.count()):
+            widget = self.legend_layout.itemAt(i).widget()
+            if widget is not None:
+                widget.show()
+        self.legend.adjustSize()
 
     def set_reverse(self, reverse_route: dict | None, comparison: dict | None):
         """Draw a reverse trace over the route; None removes it."""
@@ -1568,22 +1693,27 @@ def render_png(route: dict, *, width: int = 1600, height: int = 900, dark: bool 
                title: str = "", provenance: str = "", destination: str | None = None,
                quiet_ms: float = 15.0, hot_ms: float = 60.0, ghost: dict | None = None,
                marks: dict | None = None, reverse: dict | None = None,
-               reverse_cmp: dict | None = None) -> QImage:
+               reverse_cmp: dict | None = None, domain: dict | None = None) -> QImage:
     """The full route extent rendered off-screen, with legend and provenance.
     *ghost* and *marks* draw a comparison, as on screen; a path discovery's
     branches are drawn when the route has them, and *reverse* draws a reverse
-    trace over it."""
+    trace over it. *domain* (0.6.0) draws a domain trace's routes, each in
+    its colour, in place of *route*."""
     palette = theme.with_rtt(theme.DARK if dark else theme.LIGHT)
     scene = build_scene(palette)
     markers = []
     rect = QRectF()
-    if ghost is not None:
+    if domain is not None:
+        main_rect, items = draw_domain(scene, domain, palette, size=1.35)
+        rect = main_rect
+    elif ghost is not None:
         rect, ghost_items = draw_route(scene, ghost, palette, None, size=1.35, quiet_ms=quiet_ms,
                                        hot_ms=hot_ms, ghost=True)
-    main_rect, items = draw_route(scene, route, palette, destination, size=1.35, quiet_ms=quiet_ms,
-                                  hot_ms=hot_ms, marks=marks)
-    items += draw_paths(scene, route, palette)
-    if reverse is not None:
+    if domain is None:
+        main_rect, items = draw_route(scene, route, palette, destination, size=1.35, quiet_ms=quiet_ms,
+                                      hot_ms=hot_ms, marks=marks)
+        items += draw_paths(scene, route, palette)
+    if reverse is not None and domain is None:
         items += draw_reverse(scene, reverse, reverse_cmp, palette)
     rect = main_rect if rect.isNull() else rect.united(main_rect)
     markers = markers_of(items)
@@ -1601,7 +1731,7 @@ def render_png(route: dict, *, width: int = 1600, height: int = 900, dark: bool 
 
     from routemap.gui.globeview import paint_legend
     paint_legend(painter, QPointF(24, height - 24), palette, route, quiet_ms, hot_ms, size=1.35,
-                 reverse=reverse is not None)
+                 reverse=reverse is not None and domain is None, domain=domain)
 
     # Title top left, provenance bottom right.
     if title:

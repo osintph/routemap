@@ -36,6 +36,7 @@ routemap --version
 | `--interval SECONDS` | with `--watch`: seconds per cycle, 1 to 60 (default from Settings > Live, 1) |
 | `--count N` | with `--watch`: stop after N cycles |
 | `--duration TIME` | with `--watch`: stop after this long, as `90s`, `10m` or `2h`, 5 minutes to 8 hours (default 1 hour) |
+| `--domain` | trace the addresses TARGET (a domain name) uses: its own (web), its mail servers (MX) and its name servers (NS), at most 8, two at a time, from this computer; prints a summary table and the addresses not traced with their reasons, or exports with `--json` (format 6, below), `--png`, `--pdf`, `--html`. MX and NS are asked only of this computer's own DNS servers. Not with `--watch`, `--paths`, `--from`, `--reverse` or `--compare` (exit code 2) |
 | `--paths` | find the paths a load balancer spreads your traffic over; some may stay hidden (ICMP Paris, or TCP Paris to port 443 on Windows; at most 20 probes a second and the Settings budget, 1,500 at most; stops after 5 silent hops, then asks the target at full TTL); prints the resolved address, why discovery ended, the hops with the paths through each and one line per path, or exports with `--json`, `--png`, `--pdf` |
 | `--reverse` | also trace back from a RIPE Atlas probe near the target to your public IP (Atlas key from Settings; 60 credits) |
 | `--publish-my-ip` | with `--reverse`: agree, for this run, that your public IP address is published as the target of a public RIPE Atlas measurement. Without it `--reverse` refuses (exit code 2) |
@@ -75,6 +76,45 @@ stdout can be piped. Nothing is written anywhere except the files named on the
 command line and, as in the window, the cache and history in the config folder.
 Redirected output is UTF-8 on every platform.
 
+## Domain trace JSON
+
+`routemap DOMAIN --domain --json` (and File > Export > JSON after a domain
+trace) writes format version 6 with `"kind": "domain"`. Its top-level `route`,
+`trace` and `target` are the first traced address's, in full, as in a route
+export; `domain` holds the rest:
+
+```json
+{
+  "format": "routemap/route-export",
+  "format_version": 6,
+  "kind": "domain",
+  "target": "example.org",
+  "route": { "...": "the first traced route" },
+  "domain": {
+    "name": "example.org",
+    "family": "auto",
+    "resolved_with": "system",
+    "resolvers": { "A": "system resolver", "AAAA": "system resolver", "MX": "192.0.2.53", "NS": "192.0.2.53" },
+    "errors": [],
+    "addresses": [
+      { "address": "192.0.2.80", "family": 4, "roles": ["web"], "hostnames": ["example.org"],
+        "mx_preference": null, "reached": true, "stopped": false, "rpki": "valid",
+        "trace": { "argv": ["traceroute", "..."], "text": "..." }, "route": { "...": "..." } }
+    ],
+    "not_traced": [
+      { "address": "203.0.113.53", "roles": ["dns"], "hostnames": ["ns3.example.net"], "reason": "limit" }
+    ]
+  }
+}
+```
+
+`reason` is one of `limit`, `family`, `no_route_family` (no IPv6, or IPv4,
+on this computer), `private`, `no_address`, `lookup_failed`, `budget`,
+`null_mx`, `stopped` or `failed` (with a `detail`).
+Plain route exports stay at format 5. Route Map 0.5.0-beta.6 and older refuse
+a format 6 file with "This export is format version 6, made by a newer Route
+Map" instead of misreading it.
+
 ## Exit codes
 
 | Code | Meaning |
@@ -101,4 +141,7 @@ routemap example.com --dns --resolver 9.9.9.9 --ports 443,80,22
 
 # Paths from a server in Settings > Agents
 routemap example.com --from fra-vps --paths
+
+# A domain's web, mail and DNS addresses, traced together, as an HTML report
+routemap example.org --domain --html example-org.html
 ```

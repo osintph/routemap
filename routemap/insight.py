@@ -146,6 +146,31 @@ async def online(route: dict, insight: dict, settings: config.Settings, *, user_
     return insight
 
 
+async def addresses_rpki(addresses: list[str], settings: config.Settings, *, user_agent: str, sourceapp: str,
+                         stat: ripe.RipeStat | None = None) -> dict[str, str]:
+    """A domain trace's summary (0.6.0): the RPKI state of each traced
+    address's announced prefix and origin AS, from RIPEstat. Only public
+    addresses are asked about, under the same time budget as the route's own
+    details; an address with no answer is left out. Never raises."""
+    if not online_allowed(settings):
+        return {}
+    stat = stat or client(settings, user_agent, sourceapp)
+    out: dict[str, str] = {}
+
+    async def one(addr: str):
+        info = await stat.network_info(addr)
+        if info and info.get("asns"):
+            state = await stat.rpki(info["prefix"], info["asns"][0])
+            if state:
+                out[addr] = state
+    try:
+        await asyncio.wait_for(asyncio.gather(*(one(a) for a in addresses if osint.is_public(a))),
+                               ONLINE_BUDGET_SECONDS)
+    except Exception as exc:  # noqa: BLE001 - the summary shows what arrived
+        log.warning("event=routemap_domain_rpki_failed error=%s", exc.__class__.__name__)
+    return out
+
+
 async def _fill(route, insight, result, stat, atlas, now):
     hops = [h for h in route.get("hops") or [] if _public(h)][:MAX_PREFIX_LOOKUPS]
 

@@ -35,7 +35,8 @@ Source column and the marker colour say which. See
 Only what [PRIVACY.md](../PRIVACY.md) lists: public router hostnames to CAIDA
 Hoiho, public hop addresses DB-IP Lite does not place to RIPEstat, reverse DNS queries and the target's
 own lookup to your resolver (and to any resolver you add in Settings >
-Probes), and, only if you have not set your location, your public IP to
+Probes), a domain trace's MX and NS queries to this computer's own DNS
+servers, and, only if you have not set your location, your public IP to
 RIPEstat. Private and carrier-NAT addresses are never looked up. Each source
 can be switched off.
 
@@ -88,6 +89,15 @@ Export an **HTML report** (File > Export, or `--html FILE` on the command
 line). It is one file that opens in any browser, offline, with the map, the
 route summary and the hop table, and it fetches nothing when it is opened. It
 contains the trace, so leave it unsent if the path is private.
+
+## Can it trace a domain's mail and DNS servers too?
+
+Yes: **Domain** (after Watch), Trace > Trace a Domain (Ctrl+Shift+D) or
+`routemap example.org --domain`. It traces the name's own addresses, its mail
+servers (MX) and its name servers (NS), at most 8, two at a time, and shows
+them on one map with a summary table. The MX and NS records are asked only of
+the DNS servers this computer uses, and the result names the one that
+answered. See the [guide](guide.md#domain-trace).
 
 ## Is there a command line?
 

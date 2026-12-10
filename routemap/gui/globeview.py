@@ -91,6 +91,8 @@ class GlobeView(QWidget):
         self.origin_only: tuple | None = None
         self.ghost: dict | None = None
         self.selected_path: str | None = None
+        self.domain: dict | None = None          # a domain trace, all routes shown when none is chosen
+        self.domain_selected: int | None = None
         self.reverse_route: dict | None = None
         self.reverse_cmp: dict | None = None
         self.marks: dict | None = None
@@ -304,7 +306,10 @@ class GlobeView(QWidget):
         self._hits = []
         if self.ghost is not None:
             self._draw_route(p, proj, self.ghost, pal, ghost=True, size=size)
-        if self.route is not None:
+        domain = self.domain if self.domain is not None and self.domain_selected is None else None
+        if domain is not None:
+            self._draw_domain(p, proj, pal, size)
+        elif self.route is not None:
             self._draw_route(p, proj, self.route, pal, size=size)
             self._draw_overlays(p, proj, pal, size)
         elif self.origin_only is not None:
@@ -317,9 +322,10 @@ class GlobeView(QWidget):
         p.setPen(QPen(pal.coast, 1.2))
         p.setBrush(Qt.NoBrush)
         p.drawEllipse(QPointF(proj.cx, proj.cy), r, r)
-        if self.route is not None:
-            paint_legend(p, QPointF(rect.left() + 12, rect.bottom() - 12), pal, self.route,
-                         self.quiet_ms, self.hot_ms, size=size, reverse=self.reverse_route is not None)
+        if self.route is not None or domain is not None:
+            paint_legend(p, QPointF(rect.left() + 12, rect.bottom() - 12), pal, self.route or {},
+                         self.quiet_ms, self.hot_ms, size=size, reverse=self.reverse_route is not None,
+                         domain=domain)
 
     @staticmethod
     def _ring(path: QPainterPath, proj: Ortho, ring) -> None:
@@ -386,6 +392,37 @@ class GlobeView(QWidget):
     def set_selected_path(self, path_id: str | None):
         self.selected_path = path_id
         self.update()
+
+    def set_domain(self, domain: dict | None, selected: int | None = None):
+        self.domain, self.domain_selected = domain, selected
+        self.update()
+
+    def _draw_domain(self, p: QPainter, proj: Ortho, pal: theme.Palette, size: float):
+        """A domain trace's routes, each in its colour, with its number at its
+        destination, as the flat map draws them."""
+        from routemap.gui.mapview import domain_segments
+        steps, ends = domain_segments(self.domain)
+        for seg in steps:
+            pen = QPen(theme.path_color(pal, seg["index"]), 2.4 * size)
+            pen.setCapStyle(Qt.RoundCap)
+            self._arc(p, proj, seg["a"], seg["b"], pen)
+        routes = self.domain.get("routes") or []
+        origin = (routes[0].get("origin") or {}) if routes else {}
+        if origin.get("lat") is not None:
+            x, y, vis = proj.project(origin["lat"], origin["lon"])
+            if vis:
+                self._pill(p, QPointF(x, y), "", pal.origin, pal, origin=True, caption=None, size=size)
+        together: dict = {}
+        for end in ends:
+            together.setdefault(end["at"], []).append(end["index"])
+        for end in ends:
+            x, y, vis = proj.project(end["at"][0], end["at"][1])
+            if not vis:
+                continue
+            group = together[end["at"]]
+            dx = 19.0 * size * (group.index(end["index"]) - (len(group) - 1) / 2)
+            self._pill(p, QPointF(x + dx, y), str(end["index"] + 1), theme.path_color(pal, end["index"]), pal,
+                       size=size)
 
     def set_reverse(self, reverse_route: dict | None, comparison: dict | None):
         self.reverse_route, self.reverse_cmp = reverse_route, comparison
@@ -702,10 +739,16 @@ def legend_rows(route: dict, pal: theme.Palette, quiet_ms: float, hot_ms: float)
 
 
 def paint_legend(p: QPainter, bottom_left: QPointF, pal: theme.Palette, route: dict,
-                 quiet_ms: float, hot_ms: float, size: float = 1.0, reverse: bool = False) -> QRectF:
+                 quiet_ms: float, hot_ms: float, size: float = 1.0, reverse: bool = False,
+                 domain: dict | None = None) -> QRectF:
     """The flat map's legend, painted: sources used, the RTT step colours,
-    then any discovered paths and a reverse trace."""
-    rows = _legend_rows(route, pal, quiet_ms, hot_ms, reverse)
+    then any discovered paths and a reverse trace; for a domain trace's
+    routes shown together, one line per route."""
+    if domain is not None:
+        from routemap.gui.mapview import domain_legend_rows
+        rows = domain_legend_rows(domain, pal)
+    else:
+        rows = _legend_rows(route, pal, quiet_ms, hot_ms, reverse)
     font = QFont()
     font.setPixelSize(round(12 * size))
     bold = QFont(font)
