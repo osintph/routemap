@@ -363,7 +363,9 @@ class Controller(QObject):
         task.start()
 
     def _placed(self, body: dict, first: bool):
-        self.live_route = body
+        # The ASNs go on Watch's own placed route: every cycle's table and the
+        # hop details are rebuilt from it (the summary's copy alone lost them).
+        self.live_route = insight.add_asns(body)
         target = self.live_target or ""
         self.w.map.set_route(self.live_route, destination=target, keep_view=not first)
         if self.live_snap is not None:

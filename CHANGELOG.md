@@ -12,6 +12,13 @@ uses [Semantic Versioning](https://semver.org/).
   at the downloads gate after every merge and held back the release's own site
   deploy. A docs-only update between releases is a manual run (site/README.md).
 
+### Fixed
+- **Watch lost the AS numbers.** The ASN column of the Watch hop table was empty
+  for every hop, and a hop's details said "ASN unknown" and "AS overview n/a",
+  while the route summary showed the AS path. The ASNs were added to a copy of
+  the route that Watch rebuilds every cycle; they now go on Watch's own placed
+  route.
+
 ## [0.5.0-beta.6] - 2026-12-10
 
 A maintenance release. Quitting while something runs no longer crashes the app,
