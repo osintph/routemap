@@ -11,6 +11,9 @@ uses [Semantic Versioning](https://semver.org/).
   "site" workflow; a push to main no longer starts a site run. Such runs waited
   at the downloads gate after every merge and held back the release's own site
   deploy. A docs-only update between releases is a manual run (site/README.md).
+- Build and test tools: Nuitka 4.4.1 (it compiles the shipped binaries),
+  Playwright 1.65.3 for the site's consent tests, fonttools 4.69.1 and
+  PyYAML 6.0.4. Dependabot no longer holds Playwright back.
 
 ### Fixed
 - **Watch lost the AS numbers.** The ASN column of the Watch hop table was empty
