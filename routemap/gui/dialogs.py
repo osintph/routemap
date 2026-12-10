@@ -1546,6 +1546,8 @@ except Atlas traces you start, the update check and downloads you choose: hops a
 placed from offline data only.</p>
 <p>Private, CGNAT and reserved addresses are never looked up. There is no telemetry and no
 automatic update check.</p>
+<p>Every RIPEstat request carries the app's name, <code>sourceapp=routemap</code>, as RIPE NCC
+asks, and nothing about you.</p>
 <p>Questions about privacy: <a href="mailto:support@getroutemap.app">support@getroutemap.app</a>.</p>
 <h3>What stays on this machine</h3>
 <p>In your config folder: settings (and, after an upgrade, the file as the previous version

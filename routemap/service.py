@@ -45,8 +45,12 @@ def user_agent() -> str:
     return f"{USER_AGENT_PRODUCT} (+{REPO_URL}; traceroute geolocation)"
 
 
-# How RIPEstat identifies this app's traffic (its "sourceapp" parameter).
-SOURCEAPP = f"{NAME}-desktop"
+# How RIPEstat identifies this app's traffic (its "sourceapp" parameter): the
+# one value per project RIPE NCC asked for (ticket answered 11 Dec 2026). A
+# literal, not the product name: it is the identifier given to RIPE NCC, so a
+# rename does not change it (docs/renaming.md). It names the app, nothing
+# about the user.
+SOURCEAPP = "routemap"
 
 
 _CITY_READERS: dict = {}

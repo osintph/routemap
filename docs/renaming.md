@@ -19,3 +19,8 @@ A full rename also has to touch the literals that cannot import that module:
 
 `grep -rn -i "routemap\|route map" --exclude-dir=.git` after a rename should
 find only imports and the lines above.
+
+One literal stays as it is: `SOURCEAPP = "routemap"` in `routemap/service.py`
+(and `SOURCEAPP` in routemap-engine's agent) is the identifier RIPEstat
+requests carry, given to RIPE NCC as this project's. Change it only after
+telling RIPE NCC the new value.
