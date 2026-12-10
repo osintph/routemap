@@ -1,7 +1,10 @@
 # The project site (getroutemap.app)
 
 `python site/build.py` builds it into `site/build/`; the "Project site" job of
-`.github/workflows/build.yml` deploys it after a release. Branding, links,
+`.github/workflows/build.yml` deploys it after a release. A push to main does
+not deploy it: to publish a docs-only change between releases, run the "site"
+workflow by hand on main (Actions > site > Run workflow, or `gh workflow run
+site.yml --ref main`) and approve its deploy at the downloads gate. Branding, links,
 contact and donations are in `site.toml`; page text comes from the repository's
 own documents and `content/`; screenshots are in `assets/img/` as light and
 dark pairs, rendered by the app itself (see Images and previews).

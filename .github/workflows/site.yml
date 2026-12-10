@@ -1,9 +1,12 @@
 # The project site (site/), built and copied to the web host.
 #
-# Runs after a release (called by build.yml), on pushes to main that change
-# the site or the documents it is made from, and by hand. It always describes
-# the newest GitHub Release (including pre-releases): its version, file sizes
-# and SHA-256s. The deploy key is confined to the site's folder (rrsync).
+# Runs after a release (called by build.yml) and by hand (Actions > site > Run
+# workflow, on main), never on a push: a deploy waits at the downloads gate, and
+# a waiting run held back the release's own site job through the concurrency
+# group (0.5.0-beta.6). A docs-only update between releases is a manual run.
+# It always describes the newest GitHub Release (including pre-releases): its
+# version, file sizes and SHA-256s. The deploy key is confined to the site's
+# folder (rrsync).
 #
 # Two jobs (RM-09). "build" installs the hash-locked site packages and runs
 # site/build.py with no environment and no secret, then uploads the folder.
@@ -29,16 +32,6 @@ on:
       SITE_SSH_KEY:
         required: false
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - "site/**"
-      - "docs/**"
-      - "PRIVACY.md"
-      - "CODE_SIGNING_POLICY.md"
-      - "CHANGELOG.md"
-      - "RELEASE-KEY.asc"
-      - ".github/workflows/site.yml"
 
 permissions: {}
 
