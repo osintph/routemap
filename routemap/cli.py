@@ -838,8 +838,9 @@ def smoke_test(out_dir: str) -> int:
         sizes[fmt] = os.path.getsize(path)
     with open(os.path.join(out_dir, "smoke.html"), encoding="utf-8") as handle:
         page = handle.read()
-    assert "default-src 'none'" in page and 'src="http' not in page and "href=" not in page, \
-        "the HTML report must not reference the network"
+    # The only href is the page's own empty icon, a data: URI.
+    assert "default-src 'none'" in page and 'src="http' not in page \
+        and re.findall(r'href="([^"]*)"', page) == ["data:,"], "the HTML report must not reference the network"
     maps = "webp" if "data:image/webp;base64," in page else "png"
     shot = os.path.join(out_dir, "smoke-window.png")
     window.grab().save(shot)
