@@ -29,6 +29,10 @@ Atlas probe near the target to trace back to you and compares the two
 directions. **Watch** traces continuously, mtr style. All of it over IPv4 or
 IPv6.
 
+Export a result as PNG, PDF or JSON, or as an **HTML report**: one file that
+anyone can open in a browser, offline and without Route Map, which fetches
+nothing when it is opened.
+
 Every trace times the target's **DNS** lookup (your system resolver, and any
 resolver you add), and shows the address it traced. **Ports** tries one TCP
 connection to each of a few ports on the target (open, closed or filtered,

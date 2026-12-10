@@ -8,9 +8,9 @@ AppImage or `./routemap`. Examples below say `routemap`.
 routemap                                 open the window
 routemap TARGET                          open the window with the trace started
 routemap TARGET --json                   trace here, print the route model, exit
-routemap TARGET --png map.png --pdf r.pdf
+routemap TARGET --png map.png --pdf r.pdf --html r.html
 routemap TARGET --origin "Manila, PH"    or --origin 14.6,121.0
-routemap parse FILE [--json|--png|--pdf] analyse a trace run elsewhere
+routemap parse FILE [--json|--png|--pdf|--html] analyse a trace run elsewhere
 routemap sites update [--dry-run]        refresh the carrier site-code table
 routemap cache clear                     forget cached Hoiho, IP database and RIPE answers
 routemap data update                     download this month's DB-IP Lite City and ASN
@@ -28,6 +28,7 @@ routemap --version
 | `--envelope` | with `--json`: the full export (trace text, tool, flags) around the route |
 | `--png FILE` | write the map as a 1600x900 PNG |
 | `--pdf FILE` | write the PDF report |
+| `--html FILE` | write the HTML report: one self-contained file any browser opens offline; with `--interface-addresses` it includes this computer's interface addresses and gateways |
 | `--origin ORIGIN` | where the trace starts: `"lat,lon"` or a city such as `"Manila, PH"`; overrides Settings for this run |
 | `--offline` | contact nothing: offline data only (carrier site codes, DB-IP Lite City and ASN) |
 | `--compare FILE` | compare with an earlier JSON export: the PDF gets a comparison section, `--envelope` JSON a `comparison` block |

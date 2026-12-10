@@ -443,9 +443,18 @@ Map JSON export.
   the raw trace text** is on, the tool's output.
 - **JSON**: everything, including the trace text, to open again later or to
   process elsewhere.
+- **HTML report**: one file anyone can open in a browser, without Route Map and
+  offline: the same content as the PDF (the map in light and dark, following
+  the reader's system setting, the route summary, the hop table with the app's
+  columns, unplaced hops, Watch, Paths, Ports, DNS timing and reverse traces in
+  their own sections) and the raw trace in a section that opens on a click. It
+  makes no network requests when it is opened: no web fonts, no images from
+  elsewhere, no scripts. It prints on A4 or Letter. About 300 KB for a 16-hop
+  trace. Tick **Include this computer's interface addresses and gateways** to
+  add them; it is off by default.
 
 Exports are written only to the file you choose. The command line exports the
-same three formats; see the [command-line reference](cli.md).
+same four formats; see the [command-line reference](cli.md).
 
 ## Settings
 

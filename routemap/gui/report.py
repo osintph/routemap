@@ -153,6 +153,12 @@ class _Flow:
             draw(row, font, row=n)
         self.y += self.mm(3)
 
+    full_columns = False      # the PDF's page has no room for the app's RTT avg column
+
+    def map(self, render, aspect: float):
+        """The route map: the PDF prints the light one at the page's width."""
+        self.image(render(False), (self.width / self.dpi * 25.4) * aspect)
+
     def image(self, image, height_mm: float):
         height = self.mm(height_mm)
         self.need(height)
@@ -197,7 +203,22 @@ def write_pdf(path: str, route: dict, *, target: str, trace_text: str, tool_labe
     painter.setRenderHint(QPainter.Antialiasing)
     footer = f"{DISPLAY_NAME} {VERSION}"
     flow = _Flow(writer, painter, footer)
+    _compose(flow, route, target=target, trace_text=trace_text, tool_label=tool_label, origin_how=origin_how,
+             source=source, when=when, include_trace=include_trace, insight=insight, comparison=comparison,
+             quiet_ms=quiet_ms, hot_ms=hot_ms, origin_cc=origin_cc, session=session, reverse=reverse,
+             reverse_cmp=reverse_cmp, agent=agent, interface=interface)
+    flow.finish()
+    painter.end()
 
+
+def _compose(flow, route: dict, *, target: str, trace_text: str, tool_label: str, origin_how: str | None,
+             source: str, when: _dt.datetime, include_trace: bool = True, insight: dict | None = None,
+             comparison: dict | None = None, quiet_ms: float = 15.0, hot_ms: float = 60.0,
+             origin_cc: str | None = None, session: dict | None = None, reverse: dict | None = None,
+             reverse_cmp: dict | None = None, agent: dict | None = None, interface: dict | None = None,
+             interface_addresses: bool = False) -> None:
+    """Everything a report says, in order, through *flow*: the PDF's _Flow or
+    htmlreport.HtmlFlow, so the two can never say different things."""
     hops = route.get("hops") or []
     placed = [h for h in hops if h.get("lat") is not None]
     unplaced = [h for h in hops if h.get("lat") is None]
@@ -244,6 +265,9 @@ def write_pdf(path: str, route: dict, *, target: str, trace_text: str, tool_labe
     from routemap import netnotes
     if netnotes.details_text(interface):
         facts.append(["Interface", netnotes.details_text(interface)])
+        if interface_addresses and (interface.get("addresses") or interface.get("gateways")):
+            facts.append(["Addresses", ", ".join(interface.get("addresses") or []) or "none"])
+            facts.append(["Gateways", ", ".join(interface.get("gateways") or []) or "none"])
     flow.table(None, facts, [28, 150], size=8.5)
     for warning in route.get("warnings") or []:
         flow.text(f"Note: {warning}", 8.5, color=QColor("#a35a00"))
@@ -253,10 +277,10 @@ def write_pdf(path: str, route: dict, *, target: str, trace_text: str, tool_labe
 
     credit = f"{geometry.ATTRIBUTION} · GeoNames CC BY 4.0" + (
         " · IP Geolocation by DB-IP" if mapview.uses_dbip(route) else "")
-    image = mapview.render_png(route, width=1800, height=1013, title="", provenance=credit,
-                               destination=target, quiet_ms=quiet_ms, hot_ms=hot_ms,
-                               reverse=(reverse or {}).get("route"), reverse_cmp=reverse_cmp)
-    flow.image(image, (flow.width / flow.dpi * 25.4) * 1013 / 1800)
+    flow.map(lambda dark: mapview.render_png(route, width=1800, height=1013, title="", provenance=credit, dark=dark,
+                                             destination=target, quiet_ms=quiet_ms, hot_ms=hot_ms,
+                                             reverse=(reverse or {}).get("route"), reverse_cmp=reverse_cmp),
+             1013 / 1800)
 
     if insight:
         _summary_section(flow, route, insight, origin_cc)
@@ -285,10 +309,18 @@ def write_pdf(path: str, route: dict, *, target: str, trace_text: str, tool_labe
                      name, address,
                      _fmt(h.get("min_rtt_ms")), "" if h.get("loss_pct") is None else f"{h['loss_pct']:.0f}%",
                      ", ".join(NOTE_SHORT.get(a, a) for a in h.get("annotations") or [])])
-    limited = {(n, 8) for n, h in enumerate(hops) if rate_limited(h)}
-    flow.table(["#", "Location", "Source", "ASN", "RPKI", "Hostname", "IP address", "RTT min", "Loss",
-                "Notes"], rows, [7, 25, 18, 14, 12, 34, 22, 14, 9, 18], align_right={0, 7, 8},
-               muted=limited)
+        if flow.full_columns:          # the app's own columns: RTT avg as well
+            rows[-1].insert(8, _fmt(h.get("avg_rtt_ms")))
+    if flow.full_columns:
+        limited = {(n, 9) for n, h in enumerate(hops) if rate_limited(h)}
+        flow.table(["#", "Location", "Source", "ASN", "RPKI", "Hostname", "IP address", "RTT min", "RTT avg",
+                    "Loss", "Notes"], rows, [7, 25, 18, 14, 12, 34, 22, 14, 14, 9, 18], align_right={0, 7, 8, 9},
+                   muted=limited)
+    else:
+        limited = {(n, 8) for n, h in enumerate(hops) if rate_limited(h)}
+        flow.table(["#", "Location", "Source", "ASN", "RPKI", "Hostname", "IP address", "RTT min", "Loss",
+                    "Notes"], rows, [7, 25, 18, 14, 12, 34, 22, 14, 9, 18], align_right={0, 7, 8},
+                   muted=limited)
 
     if route.get("paths"):
         _paths_section(flow, route)
@@ -335,8 +367,6 @@ def write_pdf(path: str, route: dict, *, target: str, trace_text: str, tool_labe
         flow.text(tool_label or "", 8.5, color=MUTED, gap=3)
         for line in trace_text.rstrip("\n").splitlines():
             flow.text(line or " ", 7.5, mono=True, gap=0.2)
-    flow.finish()
-    painter.end()
 
 
 def _probes_section(flow: "_Flow", route: dict, where: str) -> None:

@@ -6,6 +6,18 @@ uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- **HTML report** (File > Export, `--html FILE`): one self-contained file that
+  any browser opens offline, without Route Map. It says what the PDF says: the
+  map in light and dark, following the reader's system setting, the route
+  summary, the hop table with the app's columns, unplaced hops, Watch, Paths,
+  Ports, DNS timing and reverse-trace sections, the sources, and the raw trace
+  in a section that opens on a click. It makes no network requests when opened
+  (a Content-Security-Policy blocks them, fonts and images are embedded, there
+  is no script), shows every value from the network as text, and prints on A4
+  or Letter. About 300 KB for a 16-hop trace. Interface addresses and gateways
+  only with the Export dialog's checkbox or `--interface-addresses`.
+
 ### Changed
 - The project site is deployed only with a release, or by a manual run of the
   "site" workflow; a push to main no longer starts a site run. Such runs waited

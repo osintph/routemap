@@ -731,7 +731,8 @@ class Controller(QObject):
         fmt = dialog.selected()
         c = self.current
         stem = service.export_stem(c["target"], c["when"])
-        filters = {"png": "PNG image (*.png)", "pdf": "PDF report (*.pdf)", "json": "JSON (*.json)"}
+        filters = {"png": "PNG image (*.png)", "pdf": "PDF report (*.pdf)", "json": "JSON (*.json)",
+                   "html": "HTML report (*.html)"}
         path, _ = QFileDialog.getSaveFileName(self.w, "Export", os.path.join(
             os.path.expanduser("~"), f"{stem}.{fmt}"), filters[fmt])
         if not path:
@@ -740,8 +741,9 @@ class Controller(QObject):
             path += "." + fmt
         try:
             write_export(fmt, path, c, dark_png=dialog.png_dark.isChecked(),
-                         include_trace=dialog.appendix.isChecked(), settings=self.settings,
-                         include_interface_addresses=dialog.interface_addresses.isChecked())
+                         include_trace=dialog.appendix.isChecked() if fmt == "pdf" else True,
+                         settings=self.settings,
+                         include_interface_addresses=dialog.interface_addresses_for(fmt))
         except Exception as exc:  # noqa: BLE001
             self.error("Export failed", str(exc))
             return
@@ -1962,6 +1964,17 @@ def write_export(fmt: str, path: str, current: dict, *, dark_png: bool = False,
                          session=current.get("session"), reverse=current.get("reverse"),
                          reverse_cmp=_reverse_cmp(current), agent=current.get("agent"),
                          interface=current.get("interface"))
+    elif fmt == "html":
+        from routemap.gui import htmlreport
+        htmlreport.write_html(path, route, target=target, trace_text=current.get("trace_text", ""),
+                              tool_label=label, origin_how=current.get("origin_how"),
+                              source=current.get("source", LOCAL), when=when, include_trace=include_trace,
+                              insight=ins, comparison=cmp, quiet_ms=settings.rtt_quiet_ms,
+                              hot_ms=settings.rtt_hot_ms, origin_cc=_origin_cc_of(route),
+                              session=current.get("session"), reverse=current.get("reverse"),
+                              reverse_cmp=_reverse_cmp(current), agent=current.get("agent"),
+                              interface=current.get("interface"),
+                              interface_addresses=include_interface_addresses)
     else:
         raise ValueError(f"unknown export format {fmt!r}")
 

@@ -48,7 +48,8 @@ we know exactly which build you ran.
 - **Globe and flat map** (Ctrl+G), zoom and pan with a mouse wheel, a trackpad
   and the keyboard.
 - **Compare** two traces to the same place (Trace > Trace Again and Compare).
-- **Export** PNG, PDF and JSON (File > Export…), and open the PDF.
+- **Export** PNG, PDF, JSON and HTML (File > Export…), and open the PDF and the
+  HTML report (the HTML report in two browsers, one of them with the network off).
 - **Theme**: System, Light and Dark (View > Theme).
 - **Install, upgrade and uninstall**: install over the previous beta, check your
   history is still there, then uninstall and check the Start menu entry

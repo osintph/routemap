@@ -473,7 +473,7 @@ SEARCH = {
                                     "What each line of a traceroute means, why round-trip times jump or drop, what "
                                     "the stars mean, and how to tell a slow hop from a slow path."),
     "/docs/cli/": ("{p} command line: trace, parse and export from a terminal",
-                   "Run a trace, map an existing traceroute or tracert output, and export JSON, PNG or PDF from a "
+                   "Run a trace, map an existing traceroute or tracert output, and export JSON, PNG, PDF or HTML from a "
                    "terminal. Every command, option and exit code."),
     "/docs/faq/": ("{p} questions and answers",
                    "Short answers about {p}: why Windows and macOS warn on first start, what it costs, where "
