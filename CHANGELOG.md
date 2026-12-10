@@ -35,6 +35,11 @@ uses [Semantic Versioning](https://semver.org/).
   Paths or an agent.
 
 ### Changed
+- **RIPEstat requests identify the app as `sourceapp=routemap`** (was
+  `routemap-desktop`), the one value per project RIPE NCC asked for when it
+  confirmed that Route Map may use RIPEstat data. It names the app, nothing
+  about you; PRIVACY.md, Help > Privacy and the guide say so. A test sweeps
+  every call that can reach RIPEstat for it.
 - routemap-engine 0.10.0, pinned by hash: the domain lookup
   (`routemap_engine.domain`), and every hop that is not placed now says why
   (a hop several routers answered could show "not placed" with no reason).

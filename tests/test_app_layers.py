@@ -181,8 +181,8 @@ def test_ip_database_answers_are_cached_and_sent_with_sourceapp(monkeypatch):
     first = asyncio.run(ip_db(["62.115.1.1", "62.115.9.9"]))
     second = asyncio.run(ip_db(["62.115.1.1", "62.115.9.9"]))
     assert first == second and "62.115.9.9" not in first
-    assert calls == [(["62.115.1.1", "62.115.9.9"], "routemap-desktop"),
-                     (["62.115.9.9"], "routemap-desktop")], "a cached answer was asked again, or a miss was cached"
+    assert calls == [(["62.115.1.1", "62.115.9.9"], "routemap"),
+                     (["62.115.9.9"], "routemap")], "a cached answer was asked again, or a miss was cached"
 
 
 def test_one_rpki_term_for_a_prefix_without_a_roa():

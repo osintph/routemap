@@ -657,6 +657,11 @@ Nothing is sent anywhere until you run or open a trace, and then only what
 switched off in Settings; with all of them off, placements come only from the
 bundled carrier site codes.
 
+Every request to RIPEstat carries `sourceapp=routemap`, the app's name, which
+RIPE NCC asks regular users to send. It says nothing about you. A remote
+agent's own lookup ("from the agent's public IP") carries it too when the
+server has routemap-engine 0.10.1 or later.
+
 ## Reporting a problem
 
 Please [open an issue on GitHub](https://github.com/osintph/routemap/issues).

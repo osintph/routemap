@@ -62,6 +62,8 @@ ssh client: one connection per trace you start, nothing in the background. The
 server then sends the probes, the DNS lookups and the port tests, from its own
 address. If the agent is placed "from its public IP", the server looks itself
 up at RIPEstat, so RIPEstat sees the server's address; "City" makes no lookup.
+With routemap-engine 0.10.1 or later on the server, that lookup carries
+`sourceapp=routemap` too.
 Route Map stores the agent's name and SSH destination only, never keys or
 passwords, and never receives the server's address: exports name the agent
 and its place. The provider's first hops of an agent trace are hidden unless
@@ -83,7 +85,8 @@ anyone, RIPE Atlas included: they only rank Atlas probes on your machine.
 
 Every request to these services identifies the app in its User-Agent
 (`routemap/<version> (+https://github.com/osintph/routemap; traceroute geolocation)`), and RIPEstat
-requests also carry `sourceapp=routemap-desktop`. The project runs no server
+requests also carry `sourceapp=routemap`: the app's name, the one identifier
+RIPE NCC asked this project to send, and nothing about you. The project runs no server
 of its own that the app talks to.
 
 When this list changes, this file and Help > Privacy change with it.
