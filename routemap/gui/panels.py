@@ -103,19 +103,42 @@ class _Collapsible(QWidget):
         self.list.setRootIsDecorated(False)
         self.list.setAlternatingRowColors(True)
         self.list.setMaximumHeight(height)
+        # In a short window the list scrolls instead of squeezing its note: its
+        # minimum is the header and about one row (Qt's default is ~90 px).
+        rows = self.list.fontMetrics().height()
+        self.list.setMinimumHeight(rows * 3 + 4)
         self.list.header().setStretchLastSection(True)
         for i, w in enumerate(widths):
             self.list.setColumnWidth(i, w)
         self.list.hide()
         self.note.hide()
+        # A wrapped label can be given less height than its text needs when the
+        # window is short (Qt does not carry height-for-width up through nested
+        # layouts): its last line then ran under the list. It keeps the height
+        # its text needs at its width; the hop table gives up the space.
         layout.addWidget(self.toggle)
         layout.addWidget(self.note)
         layout.addWidget(self.list)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._fit_note()
+
+    def _fit_note(self):
+        """The note's minimum height: what its text needs at this section's
+        width (the note spans it). Nothing until the section has a real width."""
+        width = self.width()
+        if width < 120 or not self.note.text():
+            return
+        needed = self.note.heightForWidth(width)
+        if needed > 0 and self.note.minimumHeight() != needed:
+            self.note.setMinimumHeight(needed)
 
     def _expand(self, on: bool):
         self.toggle.setArrowType(Qt.DownArrow if on else Qt.RightArrow)
         self.list.setVisible(on)
         self.note.setVisible(on and bool(self.note.text()))
+        self._fit_note()
 
     def expand(self, on: bool = True):
         self.toggle.setChecked(on)

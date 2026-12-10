@@ -18,6 +18,11 @@ uses [Semantic Versioning](https://semver.org/).
   while the route summary showed the AS path. The ASNs were added to a copy of
   the route that Watch rebuilds every cycle; they now go on Watch's own placed
   route.
+- In a short window, with DNS timing and Ports open beside a trace, the Ports
+  note lost its last line under the list. The parts of the right-hand pane
+  asked for more height than the pane had, so they overlapped. A section's
+  note now keeps the height its text needs, and the lists, the route summary
+  and the hop table scroll instead.
 
 ## [0.5.0-beta.6] - 2026-12-10
 
