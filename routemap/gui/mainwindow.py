@@ -130,8 +130,10 @@ class MainWindow(QMainWindow):
         self.summary.setWordWrap(True)
         self.right_split = GripSplitter(Qt.Vertical, right)
         self.insight = InsightPanel(self.right_split)
+        self.insight.setMinimumHeight(48)     # short windows: the summary scrolls, nothing overlaps
         self.insight.setAccessibleName("Route summary")
         table_box = QWidget(self.right_split)
+        table_box.setMinimumHeight(64)
         table_layout = QVBoxLayout(table_box)
         table_layout.setContentsMargins(0, 0, 0, 0)
         table_layout.setSpacing(6)
