@@ -27,10 +27,11 @@ from routemap import cli, config, insight  # noqa: E402
 
 FIX = pathlib.Path(__file__).parent / "fixtures"
 GUI = FIX / "gui"
-ALLOWED_TAGS = {"html", "head", "meta", "title", "style", "body", "header", "div", "h1", "h2", "main", "p",
+ALLOWED_TAGS = {"html", "head", "meta", "link", "title", "style", "body", "header", "div", "h1", "h2", "main", "p",
                 "hr", "table", "thead", "tbody", "tr", "th", "td", "figure", "img", "pre", "details",
                 "summary", "footer"}
-ALLOWED_ATTRS = {"lang", "charset", "http-equiv", "content", "name", "class", "scope", "alt", "src"}
+ALLOWED_ATTRS = {"lang", "charset", "http-equiv", "content", "name", "class", "scope", "alt", "src", "rel",
+                 "href"}
 HOSTILE = [
     "<script>alert(1)</script>",
     "\"><img src=x onerror=alert(2)>",
@@ -87,8 +88,12 @@ def _write(tmp_path, current, **kw) -> str:
 def _safe(page: str):
     c = _parse(page)
     assert set(c.tags) <= ALLOWED_TAGS, set(c.tags) - ALLOWED_TAGS
+    # The one link: an empty icon, so no browser asks the server for /favicon.ico.
+    links = [(n, v) for t, n, v in c.attrs if t == "link"]
+    assert sorted(links) == [("href", "data:,"), ("rel", "icon")], links
     for tag, name, value in c.attrs:
         assert name in ALLOWED_ATTRS, (tag, name)
+        assert name not in ("rel", "href") or tag == "link", (tag, name)
         assert not name.startswith("on")
         assert "javascript:" not in value.lower(), (tag, name)
     for img in c.imgs:
