@@ -226,13 +226,16 @@ class HtmlFlow:
             self._pre = None
 
     def document(self, generated: str) -> str:
-        title = self.title or "Route Map report"
+        title = self.title or f"{DISPLAY_NAME} report"
         page_title = f"{title} ({generated})"
         return (
             "<!doctype html>\n<html lang=\"en\"><head><meta charset=\"utf-8\">\n"
             f"<meta http-equiv=\"Content-Security-Policy\" content=\"{CSP}\">\n"
             "<meta name=\"referrer\" content=\"no-referrer\">\n"
             "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n"
+            # An empty icon of its own: without it a browser asks the server
+            # for /favicon.ico (Firefox does, and reports the CSP blocking it).
+            "<link rel=\"icon\" href=\"data:,\">\n"
             f"<meta name=\"generator\" content=\"{esc(DISPLAY_NAME)} {esc(VERSION)}\">\n"
             f"<title>{esc(page_title)}</title>\n<style>\n{_fonts()}\n{STYLE}</style></head><body>\n"
             f"<header><div class=\"brand\">{esc(DISPLAY_NAME)} report</div><h1>{esc(title)}</h1>"
