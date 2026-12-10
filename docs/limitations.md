@@ -37,6 +37,8 @@
 - **No internet exchange labels.** PeeringDB's terms do not allow bundling its
   prefix list; the code is there, switched off, pending their permission
   (asked on 9 December 2026).
+- **The HTML report's map is a picture.** It shows the map as the app drew it,
+  light and dark; it cannot be zoomed or panned like the window's map.
 - **ASN data is DB-IP's ranges, not BGP prefixes.** The offline AS number is
   from DB-IP Lite ASN; the routed prefix and RPKI come from RIPEstat when
   Online lookups are on.

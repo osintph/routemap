@@ -997,6 +997,9 @@ class ExportDialog(QDialog):
         ("json", "JSON route model",
          "Every hop, every candidate location and why it was used or rejected. Schema: "
          "route.schema.json."),
+        ("html", "HTML report",
+         "One file that opens in any browser, offline: the map in light and dark, the route summary, "
+         "the hop table, unplaced hops and the sources. It fetches nothing when opened."),
     )
 
     def __init__(self, parent=None, selected: str = "pdf"):
@@ -1031,6 +1034,11 @@ class ExportDialog(QDialog):
                 self.interface_addresses = QCheckBox("Include this computer's interface addresses and gateways")
                 self.interface_addresses.setChecked(False)
                 grid.addWidget(self.interface_addresses, 2, 0, 1, 2)
+            if key == "html":
+                self.html_interface_addresses = QCheckBox(
+                    "Include this computer's interface addresses and gateways")
+                self.html_interface_addresses.setChecked(False)
+                grid.addWidget(self.html_interface_addresses, 2, 0, 1, 2)
             layout.addWidget(box)
         layout.addWidget(_note("Nothing is written anywhere except the file you choose."))
         buttons = QDialogButtonBox(QDialogButtonBox.Cancel)
@@ -1042,6 +1050,11 @@ class ExportDialog(QDialog):
     def selected(self) -> str:
         button = self.group.checkedButton()
         return button.property("format") if button else "pdf"
+
+    def interface_addresses_for(self, fmt: str) -> bool:
+        """The tick box under the chosen format: off by default, JSON and HTML only."""
+        box = {"json": self.interface_addresses, "html": self.html_interface_addresses}.get(fmt)
+        return bool(box and box.isChecked())
 
 
 # ------------------------------------------------------------------- Atlas ----
@@ -1534,6 +1547,11 @@ left it), the Hoiho, IP database and RIPE detail answer caches (clearable), the 
 files and, if it is on, the history of the last 50 traces (clearable). A settings or history
 file the app could not read is set aside there, never written over. Exports go only to the
 file you choose.</p>
+<p><b>HTML report.</b> It holds what the PDF holds: the target and its address, the date, the
+origin, the map, every hop with its address, hostname, place, AS and round-trip times, the route
+summary and the raw trace. Interface addresses and gateways go in only when you tick the box in
+the Export dialog. The file makes no network requests when it is opened; whoever you send it to
+sees everything in it.</p>
 <p><b>Network adapters.</b> The adapter list, its addresses and gateways are read locally from
 your operating system. They are never sent anywhere. A history entry and an export keep the
 adapter's kind and name; addresses and gateways go into an export only when you tick

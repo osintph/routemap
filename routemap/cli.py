@@ -136,14 +136,16 @@ def _outputs(args, current: dict) -> int:
     settings = _load_settings()
     _insight(args, current, settings)
 
-    if args.png or args.pdf:
+    if args.png or args.pdf or args.html:
         _headless_qt()
         from routemap.gui.app import write_export
-        for fmt, path in (("png", args.png), ("pdf", args.pdf)):
+        for fmt, path in (("png", args.png), ("pdf", args.pdf), ("html", args.html)):
             if path:
-                write_export(fmt, path, current, settings=settings)
+                write_export(fmt, path, current, settings=settings,
+                             include_interface_addresses=bool(getattr(args, "interface_addresses", False))
+                             and fmt == "html")
                 _err(f"{NAME}: wrote {path}")
-    if args.json or not (args.png or args.pdf):
+    if args.json or not (args.png or args.pdf or args.html):
         sys.stdout.write(service.export_json(
             current["route"], target=current["target"], trace_text=current["trace_text"],
             argv=current.get("argv"), source=current["source"],
@@ -423,8 +425,8 @@ def _remote(args, target: str, settings, origin_how_default: str):
     if agent is None:
         names = ", ".join(a.name for a in agents.all_agents(settings)) or "none yet (Settings > Agents)"
         raise SystemExit(f"{NAME}: no agent named {args.from_agent!r}; agents: {names}")
-    action = "paths" if args.paths else ("ports" if args.ports is not None and not (args.json or args.png or
-                                                                                    args.pdf) else "trace")
+    files = args.json or args.png or args.pdf or args.html
+    action = "paths" if args.paths else ("ports" if args.ports is not None and not files else "trace")
     _err(f"{NAME}: running on {agent.name} over ssh (one connection)")
     try:
         run = agents.run(agent, action, settings, target=target, online=settings.online_lookups,
@@ -490,9 +492,9 @@ def cmd_trace(args) -> int:
     settings.dns_resolvers = list(dict.fromkeys(settings.dns_resolvers + extra))      # this run only
     if getattr(args, "offline", False):
         settings.dns_resolvers = []         # --offline: only the system lookup the trace itself needs
-    probe_only = (args.dns or args.ports is not None) and not (args.json or args.png or args.pdf or args.paths
-                                                              or args.reverse)
-    if not (args.json or args.png or args.pdf or args.paths or args.reverse or probe_only):
+    files = args.json or args.png or args.pdf or args.html
+    probe_only = (args.dns or args.ports is not None) and not (files or args.paths or args.reverse)
+    if not (args.json or args.png or args.pdf or args.html or args.paths or args.reverse or probe_only):
         return open_window([args.target] + (["--origin", args.origin] if args.origin else []))
     try:
         target = validate_target(args.target)
@@ -514,7 +516,7 @@ def cmd_trace(args) -> int:
         current = {"route": body, "target": target, "trace_text": out["text"], "argv": out["argv"],
                    "source": "agent-paths" if args.paths else "agent", "origin_how": out["origin_how"],
                    "agent": out["agent"], "when": _dt.datetime.now().astimezone()}
-        if args.paths and not (args.json or args.png or args.pdf):
+        if args.paths and not (args.json or args.png or args.pdf or args.html):
             sys.stdout.write(_paths_text(body) + _probes_text(body, where=f"{agent.name} (agent)"))
             return 0
         if probe_only:
@@ -586,7 +588,7 @@ def cmd_trace(args) -> int:
         if current.get("reverse"):
             entry["reverse"] = current["reverse"]
         config.add_history(entry, settings)
-    if args.paths and not (args.json or args.png or args.pdf):
+    if args.paths and not (args.json or args.png or args.pdf or args.html):
         sys.stdout.write(_paths_text(body) + _probes_text(body))
         return 0
     return _outputs(args, current)
@@ -830,10 +832,15 @@ def smoke_test(out_dir: str) -> int:
                "argv": None, "origin_how": "coords", "when": _dt.datetime.now().astimezone(),
                "insight": ins}
     sizes = {}
-    for fmt in ("png", "pdf", "json"):
+    for fmt in ("png", "pdf", "json", "html"):
         path = os.path.join(out_dir, f"smoke.{fmt}")
         write_export(fmt, path, current)
         sizes[fmt] = os.path.getsize(path)
+    with open(os.path.join(out_dir, "smoke.html"), encoding="utf-8") as handle:
+        page = handle.read()
+    assert "default-src 'none'" in page and 'src="http' not in page and "href=" not in page, \
+        "the HTML report must not reference the network"
+    maps = "webp" if "data:image/webp;base64," in page else "png"
     shot = os.path.join(out_dir, "smoke-window.png")
     window.grab().save(shot)
     with open(os.path.join(out_dir, "smoke.json"), encoding="utf-8") as handle:
@@ -855,7 +862,8 @@ def smoke_test(out_dir: str) -> int:
     summary = (f"{NAME} {VERSION} commit {build_commit()} smoke test ok: {len(route['hops'])} hops, "
                f"{sum(1 for h in route['hops'] if h['lat'] is not None)} placed; "
                f"AS path {ins['as_path_text']}; "
-               f"png {sizes['png']} B, pdf {sizes['pdf']} B, json {sizes['json']} B, {checked}")
+               f"png {sizes['png']} B, pdf {sizes['pdf']} B, json {sizes['json']} B, "
+               f"html {sizes['html']} B ({maps} maps), {checked}")
     with open(os.path.join(out_dir, "result.txt"), "w", encoding="utf-8") as handle:
         handle.write(summary + "\n")
     print(summary)
@@ -870,6 +878,8 @@ def _common(parser):
                         help="with --json: the full export (trace text, tool, flags) around the route")
     parser.add_argument("--png", metavar="FILE", help="write the map as a 1600x900 PNG")
     parser.add_argument("--pdf", metavar="FILE", help="write the PDF report")
+    parser.add_argument("--html", metavar="FILE",
+                        help="write the HTML report: one file that any browser opens offline")
     parser.add_argument("--origin", help='"lat,lon" or a city, e.g. "Manila, PH"')
     parser.add_argument("--offline", action="store_true",
                         help="contact nothing: offline data only (site codes, DB-IP Lite)")
@@ -1000,7 +1010,7 @@ def main(argv: list[str] | None = None) -> int:
                              "(--list-interfaces shows them); default: the system route")
     parser.add_argument("--list-interfaces", action="store_true", help="list this computer's network interfaces and exit")
     parser.add_argument("--interface-addresses", action="store_true",
-                        help="with --envelope: include this computer's interface addresses and gateways")
+                        help="with --envelope or --html: include this computer's interface addresses and gateways")
     parser.add_argument("--publish-my-ip", action="store_true",
                         help="with --reverse: agree, for this run, that your public IP address is published "
                              "as the target of a public RIPE Atlas measurement")
@@ -1031,7 +1041,7 @@ def main(argv: list[str] | None = None) -> int:
         return check_update()
     if args.target:
         return cmd_trace(args)
-    if args.json or args.png or args.pdf:
+    if args.json or args.png or args.pdf or args.html:
         parser.error("give a target to trace, or use: routemap parse FILE")
     return open_window([])
 

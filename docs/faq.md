@@ -82,6 +82,13 @@ hop while its TCP service answers only to the last attempts, something in
 front of the target (a firewall or load balancer) is the likely reason, and
 the heading says that instead.
 
+## How do I share a result with someone who does not have Route Map?
+
+Export an **HTML report** (File > Export, or `--html FILE` on the command
+line). It is one file that opens in any browser, offline, with the map, the
+route summary and the hop table, and it fetches nothing when it is opened. It
+contains the trace, so leave it unsent if the path is private.
+
 ## Is there a command line?
 
 Yes, on every platform: see the [command-line reference](cli.md).

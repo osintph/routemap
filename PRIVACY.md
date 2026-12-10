@@ -109,6 +109,14 @@ exports keep the adapter's kind and name; addresses and gateways go into an
 export only when you tick *Include this computer's interface addresses and
 gateways* in the Export dialog (`--interface-addresses` on the command line).
 
+**HTML report.** An HTML report holds what the PDF holds: the target and its
+address, the date, the origin and how it was set, the map, every hop with its
+address, hostname, place, AS and round-trip times, the route summary and the
+raw trace. Interface addresses and gateways go in only with the same checkbox
+as the JSON export, off by default. The file makes no network requests when it
+is opened, so reading it tells nobody that it was read; whoever you send it to
+sees everything in it.
+
 Comparisons are made from routes already on this machine (the current trace,
 an export you choose, or your own Atlas measurements); nothing is stored for
 them. Exports are written only to the file you choose.
