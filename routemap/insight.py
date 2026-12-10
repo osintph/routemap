@@ -47,13 +47,20 @@ def _asn_reader():
     return _ASN or None
 
 
-def offline(route: dict, settings: config.Settings) -> dict:
-    """Add ASNs to *route*'s hops (in place) and return the offline insight."""
+def add_asns(route: dict) -> dict:
+    """Add the bundled DB-IP ASNs to *route*'s hops (in place), a path
+    discovery's own hops included. Returns *route*."""
     reader = _asn_reader()
     if reader is not None:
         osint.enrich_offline(route, reader)
         for p in ((route.get("paths") or {}).get("paths") or []):      # a path discovery's own hops
             osint.enrich_offline({"hops": p.get("located") or []}, reader)
+    return route
+
+
+def offline(route: dict, settings: config.Settings) -> dict:
+    """Add ASNs to *route*'s hops (in place) and return the offline insight."""
+    add_asns(route)
     path = osint.as_path(route)
     city = dbip.city_database()
     asn = dbip.asn_database()
