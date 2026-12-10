@@ -594,6 +594,109 @@ def cmd_trace(args) -> int:
     return _outputs(args, current)
 
 
+def domain_text(block: dict, rpki: dict | None = None) -> str:
+    """A domain trace on the terminal: the summary table, then every address
+    not traced and why, then which resolver answered."""
+    from routemap import domaintrace
+    rows = [domaintrace.summary_cells(r) for r in domaintrace.summary_rows(block, rpki)]
+    out = [f"Domain {block.get('name')}: {len(rows)} {'address' if len(rows) == 1 else 'addresses'} traced", ""]
+    if rows:
+        out += _table(domaintrace.SUMMARY_HEADERS, rows)
+    skipped = block.get("not_traced") or []
+    if skipped:
+        family = block.get("family") or "auto"
+        out += ["", "Not traced:"]
+        out += _table(domaintrace.NOT_TRACED_HEADERS,
+                      [domaintrace.not_traced_cells(n, family=family) for n in skipped], "  ")
+    out += ["", "Resolved by this computer: " + domaintrace.resolver_text(block) + "."]
+    out += [t + "." for t in domaintrace.errors_text(block)]
+    return "\n".join(out) + "\n"
+
+
+DOMAIN_REFUSED = (("watch", "--watch"), ("paths", "--paths"), ("from_agent", "--from"), ("reverse", "--reverse"),
+                  ("compare", "--compare"))
+
+
+def cmd_domain(args) -> int:
+    """A domain trace (0.6.0): the domain's web, mail and DNS addresses,
+    traced from this computer at most two at a time, as a table, JSON (format
+    6) or the PNG, PDF and HTML reports."""
+    from routemap import config, domaintrace, insight, service
+    from routemap_engine import InvalidTarget, TraceParseError, validate_target
+    from routemap_engine.domain import NotADomain
+    from routemap_engine.runner import TraceToolMissing, pick_tool
+
+    for attr, option in DOMAIN_REFUSED:
+        if getattr(args, attr, None):
+            _err(f"{NAME}: --domain does not go with {option}: a domain trace runs normal traces from this "
+                 "computer, one per address")
+            return 2
+    service.startup()
+    settings = _load_settings()
+    if args.ipv4 or args.ipv6:
+        settings.ip_version = "6" if args.ipv6 else "4"
+    try:
+        name = validate_target(args.target)
+    except InvalidTarget as exc:
+        _err(f"{NAME}: {exc}")
+        return 2
+    try:
+        pick_tool(settings.tool)
+    except (TraceToolMissing, ValueError) as exc:
+        _err(f"{NAME}: {exc}")
+        return 3
+    origin, how = _origin(args, settings)
+    _chosen_interface(args, settings)
+
+    def trace_one(address, line, hop, cancel):
+        result = service.run(address, settings, on_line=line, cancel=cancel, address=address)
+        if not result.text.strip():
+            raise RuntimeError(f"{result.tool} printed nothing (exit code {result.returncode})")
+        try:
+            route = _analyse(result.text, origin, settings, args.offline, destination=address)
+        except TraceParseError as exc:
+            raise RuntimeError(str(exc)) from exc
+        return {"route": route.to_dict(), "text": result.text, "argv": result.argv, "stopped": result.cancelled}
+
+    try:
+        block = domaintrace.run(name, settings, trace_one=trace_one, on_line=_err)
+    except NotADomain as exc:
+        _err(f"{NAME}: {exc}; --domain needs a domain name")
+        return 2
+    rpki: dict = {}
+    for a in block["addresses"]:
+        insight.add_asns(a["route"])
+    if block["addresses"] and not args.offline and insight.online_allowed(settings):
+        rpki = asyncio.run(insight.addresses_rpki([a["address"] for a in block["addresses"]], settings,
+                                                  user_agent=service.user_agent(), sourceapp=service.SOURCEAPP))
+    if not block["addresses"]:
+        sys.stdout.write(domain_text(block, rpki))
+        _err(f"{NAME}: no address of {name} was traced")
+        return 1
+    first = block["addresses"][0]
+    current = {"route": first["route"], "target": name, "trace_text": first.get("trace_text") or "",
+               "argv": first.get("argv"), "source": "domain", "origin_how": how if origin else "first-hop",
+               "when": _dt.datetime.now().astimezone(), "domain": {"block": block, "selected": None, "rpki": rpki}}
+    if settings.history_enabled:
+        entry = config.history_entry(first["route"], target=name, trace_text=current["trace_text"],
+                                     argv=current["argv"], source="domain")
+        entry["origin_how"] = current["origin_how"]
+        entry["domain"] = dict(block, addresses=[dict(a, rpki=rpki.get(a["address"])) for a in block["addresses"]])
+        config.add_history(entry, settings)
+    if args.png or args.pdf or args.html:
+        _headless_qt()
+        from routemap.gui.app import write_export
+        for fmt, path in (("png", args.png), ("pdf", args.pdf), ("html", args.html)):
+            if path:
+                write_export(fmt, path, current, settings=settings)
+                _err(f"{NAME}: wrote {path}")
+    if args.json:
+        sys.stdout.write(domaintrace.export_json(current["domain"], target=name, origin_how=current["origin_how"]))
+    elif not (args.png or args.pdf or args.html):
+        sys.stdout.write(domain_text(block, rpki))
+    return 0
+
+
 def cmd_parse(args) -> int:
     from routemap import config, service
     from routemap_engine import TraceParseError
@@ -988,6 +1091,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--count", type=int, default=None, help="with --watch: stop after this many cycles")
     parser.add_argument("--duration", default=None,
                         help="with --watch: stop after this long, e.g. 90s, 10m, 2h (5 min to 8 h; default 1 h)")
+    parser.add_argument("--domain", action="store_true",
+                        help="trace the addresses the domain uses for web, mail (MX) and DNS (NS), at most 8, "
+                             "two at a time; a table, or --json (format 6), --png, --pdf, --html")
     parser.add_argument("--paths", action="store_true",
                         help="find the paths a load balancer spreads your traffic over; some may stay hidden (ICMP Paris, TCP "
                              "port 443 on Windows; at most 20 probes a second); prints the hops and the paths, or exports with --json etc.")
@@ -1020,6 +1126,10 @@ def main(argv: list[str] | None = None) -> int:
     family.add_argument("-6", dest="ipv6", action="store_true", help="trace over IPv6 only")
     _common(parser)
     args = parser.parse_args(argv)
+    if args.domain:
+        if not args.target:
+            parser.error("--domain needs a domain name")
+        return cmd_domain(args)
     if args.publish_my_ip and not args.reverse:
         parser.error("--publish-my-ip goes with --reverse")
     if (args.paths or args.reverse) and args.watch:

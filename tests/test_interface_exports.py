@@ -83,7 +83,7 @@ def export(route, **kw):
 
 
 def test_the_export_stays_format_5():
-    assert service.EXPORT_FORMAT_VERSION == imported.FORMAT_VERSION == 5
+    assert service.EXPORT_FORMAT_VERSION == imported.PLAIN_FORMAT_VERSION == 5
 
 
 @pytest.mark.parametrize("addresses", [False, True])

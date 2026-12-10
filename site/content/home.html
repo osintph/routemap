@@ -107,6 +107,12 @@
   directions side by side, aligned by network. It publishes your public IP address as the
   measurement's target, so it asks first. Traces, Paths and Watch run over IPv4 or IPv6.
   <a href="/docs/guide/#paths">Paths</a>, <a href="/docs/guide/#reverse-trace">reverse trace</a>.</p>
+  <p><strong>Domain</strong> traces the addresses a domain uses, not only the one its name points
+  to: its own (web), its mail servers (MX) and its name servers (NS), at most 8, two at a time, each
+  placed like any trace. One map shows every route in its own colour, a table gives each address's
+  role, network, destination, whether it was reached and its RPKI state, and every address left out
+  is listed with the reason. MX and NS are asked only of the DNS servers your computer already uses.
+  <a href="/docs/guide/#domain-trace">How it works</a>.</p>
   <p><strong>DNS timing.</strong> Every trace times the lookup of its target, A and AAAA, through
   your system resolver and any resolvers you add, and shows it with the trace: the address traced,
   each answer's time, whether the resolver says it is authoritative, and its TTL. Route Map resolves
@@ -156,6 +162,7 @@
       <tr><td>Reverse DNS queries</td><td>your own resolver</td><td>for public hops without a name</td></tr>
       <tr><td>ICMP probes; on Windows TCP connection attempts to port 443, plus one ICMP echo per hop that did not answer TCP</td><td>the target and the routers on the way</td><td>each Paths run, at most 20 a second and 1,500 in all; the same lookups as one trace</td></tr>
       <tr><td>The target's name</td><td>your system resolver, and the resolvers you add in Settings › Probes (none by default), nowhere else</td><td>each trace; plain DNS is not encrypted; with Online lookups off, only the system resolver, which the trace needs</td></tr>
+      <tr><td>The domain's name, for its addresses and its MX and NS records</td><td>your system resolver, and the DNS servers your computer is set to use</td><td>only when you click Domain; then a trace to each of at most 8 public addresses, two at a time</td></tr>
       <tr><td>One TCP connection attempt per chosen port (at most 32), and for TLS ports a TLS ClientHello with the target's name</td><td>the traced address</td><td>only when you click Ports, or turn on Test these ports with every trace</td></tr>
       <tr><td>One ssh connection, with your own ssh client</td><td>the server you named in Settings › Agents, which sends the probes</td><td>only when you trace from an agent; "From the agent's public IP" makes the server look itself up at RIPEstat, so RIPEstat sees the server's address; "City" makes no lookup</td></tr>
       <tr><td>Your public IP</td><td>RIPEstat</td><td>only while no origin is set in Settings</td></tr>

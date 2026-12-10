@@ -88,7 +88,7 @@ def _export(route, reverse=None):
 def test_every_0_4_0_export_is_version_4_with_its_family():
     route, _ = paths_route()
     doc = _export(route)
-    assert doc["format_version"] == service.EXPORT_FORMAT_VERSION == imported.FORMAT_VERSION == 5
+    assert doc["format_version"] == service.EXPORT_FORMAT_VERSION == imported.PLAIN_FORMAT_VERSION == 5
     assert doc["af"] == 4 and _export(paths_route(v6=True)[0])["af"] == 6
 
 

@@ -1521,6 +1521,12 @@ TCP), at most 20 a second and 1,500 in all; the same lookups as one trace.</td><
 to the resolvers you add in Settings &rsaquo; Probes (none by default), nowhere else. Plain DNS is
 not encrypted. With Online lookups off, only the system resolver is asked: the trace needs that
 lookup.</td></tr>
+<tr><td><b>Domain traces</b></td><td>only when you click Domain: the name's addresses through
+your system resolver, its MX and NS records from the DNS servers this computer is set to use
+(no other resolver; plain DNS is not encrypted), each mail and name server's addresses through
+your system resolver, then a trace to at most 8 public addresses, two at a time, with the same
+lookups as one trace each. Private and reserved addresses are never traced or looked up. With
+Online lookups on, each traced address goes to RIPEstat for its RPKI state.</td></tr>
 <tr><td><b>Port tests</b></td><td>only when you click Ports, or turn on Test these ports with
 every trace: one TCP connection attempt per chosen port to the traced address (at most 32), and
 for TLS ports a TLS ClientHello with the target's name.</td></tr>
@@ -1552,6 +1558,9 @@ origin, the map, every hop with its address, hostname, place, AS and round-trip 
 summary and the raw trace. Interface addresses and gateways go in only when you tick the box in
 the Export dialog. The file makes no network requests when it is opened; whoever you send it to
 sees everything in it.</p>
+<p><b>Domain traces.</b> History, the reports and the JSON export keep every address traced
+and not traced, their routes, and the address of the DNS server that answered the MX and NS
+queries (often your router or your VPN's resolver).</p>
 <p><b>Network adapters.</b> The adapter list, its addresses and gateways are read locally from
 your operating system. They are never sent anywhere. A history entry and an export keep the
 adapter's kind and name; addresses and gateways go into an export only when you tick

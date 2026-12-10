@@ -286,6 +286,59 @@ address; the heading shows it. When the Trace before it resolved the same name
 to another address (a CDN can answer with a different one each time), both are
 shown.
 
+## Domain trace
+
+**Domain** (after Watch), **Trace > Trace a Domain** (Ctrl+Shift+D) or
+`routemap example.org --domain` traces the addresses a domain uses, not only
+the one its name points to:
+
+- **web**: the name's own addresses (A and AAAA);
+- **mail**: its mail servers (MX), by preference;
+- **DNS**: its name servers (NS).
+
+The name's own addresses and each server's addresses come from your system
+resolver, as for any trace. The MX and NS records are asked only of the DNS
+servers this computer is set to use (no other resolver), and the panel, the
+reports and the JSON name the server that answered. An address found under
+two roles (a mail server that is also a name server) is traced once and keeps
+both.
+
+At most 8 addresses are traced, and every role gets its turn: first one
+address of each IP version for every host, in order (the name's own, then
+mail servers by MX preference, then name servers), then the places left go
+to the other addresses in that order. So a domain behind a CDN with eight
+web addresses still has its mail and name servers traced. The IP version
+setting applies, and an IP version this computer cannot reach (IPv6 on a
+network without it) takes no place: those addresses are listed as "no IPv6
+on this computer" and the next addresses are traced instead.
+
+Every address found but not traced is listed under **Not traced** with its
+reason: the limit of 8, the other IP version, no IPv6 (or IPv4) on this
+computer, a private or reserved address (never traced or looked up), a name
+with no address records, a lookup that failed or ran out of time, a domain
+that accepts no mail (null MX), or Stop.
+
+Two traces run at once, each placed exactly as Trace places it. **Stop** ends
+the running traces, keeps every route traced so far and lists the addresses
+not yet started as "stopped before tracing".
+
+What you see: one map with every route in its own colour, its number at its
+destination and a legend; the **Domain** panel with one row per address
+(role, host name, address, ASN and organisation, where it ends, hop count,
+whether it was reached, RPKI) and the Not traced list. Choose a row to show
+that route alone, on the map and in the hop table; choose it again to show
+them all. The hop table and route summary show route 1 until you choose
+another.
+
+A domain trace runs from this computer only: with an agent chosen, Domain is
+off. It is not combined with Watch, Paths or a remote agent, and the command
+line refuses `--domain` with `--watch`, `--paths`, `--from`, `--reverse` or
+`--compare`. History keeps one entry per domain trace. Exports carry every
+route: the PNG shows them all with the legend (or the chosen route alone), the
+PDF and HTML reports have the summary table, the map and each route's hop
+table, and the JSON is format 6 (see the
+[command-line reference](cli.md#domain-trace-json)).
+
 ## DNS timing
 
 Every trace times the lookup of its target: one lookup for IPv4 (A) and one
@@ -452,6 +505,8 @@ Map JSON export.
   elsewhere, no scripts. It prints on A4 or Letter. About 300 KB for a 16-hop
   trace. Tick **Include this computer's interface addresses and gateways** to
   add them; it is off by default.
+
+A domain trace exports every route it traced; see [Domain trace](#domain-trace).
 
 Exports are written only to the file you choose. The command line exports the
 same four formats; see the [command-line reference](cli.md).

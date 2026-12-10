@@ -32,6 +32,7 @@ from routemap.gui.mainwindow import MainWindow
 from routemap.gui.workers import Task, exit_now, run_async, wait_future
 
 LOCAL, PASTE, FILE, ATLAS, PATHS = "local", "paste", "file", "atlas", "paths"
+DOMAIN = "domain"
 SHUTDOWN_WAIT = 5.0     # seconds, for all running jobs together, when the window quits
 AGENT, AGENT_PATHS = "agent", "agent-paths"
 
@@ -75,6 +76,10 @@ class Controller(QObject):
         w.origin_picker.currentIndexChanged.connect(lambda *_: self._origin_choice_changed())
         w.reverse_button.clicked.connect(self.reverse_trace)
         w.paths.pathSelected.connect(w.map.set_selected_path)
+        w.domain_button.clicked.connect(self.domain_trace)
+        # Deferred: the panel is refilled when the route changes, and a tree
+        # must not be cleared inside its own selection signal.
+        w.domain_panel.routeSelected.connect(lambda i: QTimer.singleShot(0, lambda: self._domain_selected(i)))
         w.act_watch.triggered.connect(self.watch)
         w.act_reset_live.triggered.connect(self.reset_watch)
         w.live_bar.pauseToggled.connect(self.toggle_pause)
@@ -678,6 +683,9 @@ class Controller(QObject):
                             "origin_how": doc["origin_how"], "when": _dt.datetime.now().astimezone()}
             if doc.get("interface"):
                 self.current["interface"] = doc["interface"]
+            if doc.get("domain"):
+                self._open_domain(doc["domain"], when=self.current["when"])
+                return
             if doc.get("session"):
                 self.current["session"] = doc["session"]
                 self.show_session(self.current)
@@ -912,6 +920,9 @@ class Controller(QObject):
             self.show_session(self.current)
             return
         self.current["history_when"] = e["when"]
+        if e.get("domain"):
+            self._open_domain(e["domain"], when=self.current["when"])
+            return
         self.leave_live()
         self.w.show_result(e["route"], e["target"], e.get("argv"), trace_text=e.get("trace_text", ""),
                            agent=(e.get("agent") or {}).get("name"))
@@ -926,6 +937,196 @@ class Controller(QObject):
                                       f"Delete all {len(self.history)} saved traces?")
         if answer == QMessageBox.Yes:
             self._clear_history()
+
+    # ---------------------------------------------------- domain trace (0.6.0) ---
+    def domain_trace(self):
+        """The addresses a domain uses for web, mail and DNS, each traced from
+        this computer and placed like a normal trace, at most two at a time,
+        shown together (routemap.domaintrace)."""
+        if self.watching() or self.busy():
+            return
+        try:
+            name = validate_target(self.w.target.text())
+        except InvalidTarget as exc:
+            self.w.summary.setText(f"<span style='color:#c0392b'>{_html(str(exc))}.</span>")
+            self.w.target.setFocus()
+            return
+        if mapview_is_address(name):
+            self.w.summary.setText("<span style='color:#c0392b'>A domain trace needs a domain name, such as "
+                                   "example.org, not an address. Trace traces an address.</span>")
+            self.w.target.setFocus()
+            return
+        if self.w.agent_name():
+            self.error("Domain", "Domain traces run from this computer only.")
+            return
+        try:
+            tool, _path = pick_tool(self.settings.tool)
+        except (TraceToolMissing, ValueError) as exc:
+            self.error("No trace tool", str(exc))
+            return
+        self.leave_live()
+        self._end_comparison_quietly()
+        settings, origin = self.settings, self.origin
+        from routemap import domaintrace
+        from routemap_engine.runner import build_argv
+
+        def job(on_line, on_progress, cancel, on_hop, abandon=None, **_):
+            def trace_one(address, line, hop, stop):
+                return progressive_trace(address, settings, origin, on_line=line, on_progress=on_progress,
+                                         on_hop=hop, cancel=stop, abandon=abandon, address=address)
+
+            def on_route(index, entry):
+                on_hop({"domain_progress": True, "index": index, "entry": entry})
+
+            def on_plan(plan):
+                on_hop({"domain_plan": plan})
+            block = domaintrace.run(name, settings, trace_one=trace_one, on_progress=on_progress, on_line=on_line,
+                                    on_route=on_route, on_plan=on_plan, cancel=cancel)
+            for a in block["addresses"]:
+                a["route"] = a["route"].to_dict() if isinstance(a["route"], Route) else a["route"]
+                insight.add_asns(a["route"])
+            rpki = {}
+            if block["addresses"] and not (abandon and abandon.is_set()) and insight.online_allowed(settings):
+                on_progress("ripestat", "started", "RPKI of each address")
+                rpki = run_async(insight.addresses_rpki([a["address"] for a in block["addresses"]], settings,
+                                                        user_agent=service.user_agent(),
+                                                        sourceapp=service.SOURCEAPP), abandon)
+                on_progress("ripestat", "done")
+            return {"block": block, "rpki": rpki, "stopped": cancel.is_set(),
+                    "interface": netnotes.block_of(None), "internet_tunnel": netnotes.internet_via_tunnel()}
+
+        argv = build_argv(tool, tool, name, settings.flags_for(tool))
+        self.w.show_tracing(name, argv)
+        self.w.set_state(f"Looking up the addresses of <b>{_html(name)}</b>…")
+        if origin:
+            self.w.map.set_origin(*origin)
+        self._domain_live = {"name": name, "plan": None, "entries": {}}
+        task = Task(job, self)
+        task.line.connect(self._line)
+        task.progress.connect(lambda s, st, d: self.w.sources.set_state(s, st, d or None))
+        task.hop.connect(self._domain_progress)
+        task.succeeded.connect(lambda r: self._domain_done(r, name, argv))
+        task.failed.connect(self._failed)
+        self.task = task
+        self.w.set_running(True)
+        task.start()
+
+    def _domain_progress(self, payload: dict):
+        """A domain trace in progress: the plan once the lookup is done, then
+        each address's route as it grows, drawn with the others."""
+        live_ = getattr(self, "_domain_live", None)
+        if live_ is None or not self.busy():
+            return
+        from routemap import domaintrace
+        if payload.get("domain_plan") is not None:
+            live_["plan"] = payload["domain_plan"]
+        if payload.get("domain_progress"):
+            entry = dict(payload["entry"])
+            if entry.get("route") is not None and isinstance(entry["route"], Route):
+                entry["route"] = entry["route"].to_dict()
+            live_["entries"][payload["index"]] = entry
+        plan = live_["plan"] or {"name": live_["name"]}
+        entries = [live_["entries"][i] for i in sorted(live_["entries"])]
+        shown = [dict(e, status="done") for e in entries if e.get("route") is not None]
+        block = domaintrace.block(plan, shown)
+        block["not_traced"] = list(plan.get("not_traced") or [])
+        self.w.show_domain({"block": block, "selected": None}, running=True)
+        total = len(plan.get("addresses") or [])
+        states = [e.get("status") for e in entries]
+        tracing = [domaintrace.route_label(e) for e in entries if e.get("status") == "tracing"]
+        done = sum(1 for st in states if st in ("done", "stopped", "failed"))
+        if total:
+            self.w.set_state(f"Tracing <b>{_html(live_['name'])}</b>: {total} addresses found, "
+                             f"{len(tracing)} tracing now"
+                             + (f" ({_html(', '.join(tracing))})" if tracing else "")
+                             + f", {done} done, {max(total - done - len(tracing), 0)} waiting. "
+                             "Stop keeps what was traced.")
+
+    def _domain_done(self, result: dict, name: str, argv: list):
+        from routemap import domaintrace
+        self._domain_live = None
+        block, rpki = result["block"], result.get("rpki") or {}
+        self.w.set_running(False)
+        self.w.set_state("")
+        if not block["addresses"]:
+            self.w.sources.finish()
+            reasons = "; ".join(f"{', '.join(n.get('hostnames') or []) or n.get('address')}: "
+                                f"{domaintrace.reason_text(n, family=block.get('family') or 'auto')}"
+                                for n in block["not_traced"][:6])
+            errors = "; ".join(domaintrace.errors_text(block))
+            self.w.summary.setText(f"<span style='color:#c0392b'>No address of {_html(name)} was traced."
+                                   + (f" {_html(reasons)}." if reasons else "")
+                                   + (f" {_html(errors)}." if errors else "") + "</span>")
+            self.w.show_domain({"block": block, "selected": None, "rpki": rpki})
+            return
+        first = block["addresses"][0]
+        self.current = {"route": first["route"], "target": name, "trace_text": first.get("trace_text") or "",
+                        "argv": first.get("argv") or argv, "source": DOMAIN,
+                        "origin_how": self.origin_how if first["route"]["origin"]["source"] == "supplied"
+                        else "first-hop",
+                        "when": _dt.datetime.now().astimezone(),
+                        "domain": {"block": block, "selected": None, "rpki": rpki},
+                        "internet_tunnel": result.get("internet_tunnel", False)}
+        self._show_domain_current()
+        if result.get("stopped"):
+            self.w.statusBar().showMessage(f"Stopped; the {len(block['addresses'])} routes traced so far are "
+                                           "shown.", 10000)
+        self._after_result()
+        entry = config.history_entry(first["route"], target=name, trace_text=first.get("trace_text") or "",
+                                     argv=first.get("argv") or argv, source=DOMAIN)
+        entry["origin_how"] = self.current["origin_how"]
+        entry["domain"] = dict(block, addresses=[dict(a, rpki=rpki.get(a["address"])) for a in block["addresses"]])
+        self.current["history_when"] = entry["when"]
+        config.add_history(entry, self.settings)
+        self.refresh_history()
+        self._refresh_notices(fresh=True)
+
+    def _show_domain_current(self, keep_view: bool = False):
+        c = self.current
+        dom = c["domain"]
+        self.w.show_result(c["route"], c["target"], c.get("argv"), trace_text=c.get("trace_text"),
+                           keep_view=keep_view, domain=dom)
+        from routemap import domaintrace
+        block = dom["block"]
+        traced, skipped = len(block["addresses"]), len(block.get("not_traced") or [])
+        sel = dom.get("selected")
+        shown = (f"showing route {sel + 1}, {_html(domaintrace.route_label(block['addresses'][sel]))}"
+                 if sel is not None else "all routes on the map; the tables show route 1")
+        self.w.summary.setText(f"<b>Domain {_html(c['target'])}</b>: {traced} "
+                               f"{'address' if traced == 1 else 'addresses'} traced"
+                               + (f", {skipped} not traced" if skipped else "")
+                               + f" <span style='color:gray'>· {shown}</span>")
+
+    def _open_domain(self, block: dict, *, when):
+        """A domain trace from history or an export, shown as when it ran."""
+        first = block["addresses"][0]
+        self.current.update(route=first["route"], target=block.get("name") or self.current["target"],
+                            trace_text=first.get("trace_text") or "", argv=first.get("argv"), source=DOMAIN,
+                            when=when, domain={"block": block, "selected": None,
+                                               "rpki": imported.domain_rpki(block)})
+        self.leave_live()
+        self._show_domain_current()
+        self._refresh_origin_status()
+        self._after_result()
+        self._refresh_notices(fresh=False)
+
+    def _domain_selected(self, index):
+        """A row of the domain summary: that route alone on the map and in the
+        tables; None: every route on the map again."""
+        c = self.current
+        if not c or not c.get("domain") or self.busy():
+            return
+        dom = c["domain"]
+        addresses = dom["block"]["addresses"]
+        if index is not None and not (0 <= index < len(addresses)):
+            return
+        if dom.get("selected") == index:
+            return
+        dom["selected"] = index
+        chosen = addresses[index if index is not None else 0]
+        c["route"], c["trace_text"], c["argv"] = chosen["route"], chosen.get("trace_text") or "", chosen.get("argv")
+        self._show_domain_current()
+        self._after_result()
 
     # --------------------------------------------------------------- Paths ---
     def find_paths(self):
@@ -1005,6 +1206,10 @@ class Controller(QObject):
         self.w.watch_button.setToolTip("Live runs from this computer" if remote else
                                        "Trace continuously: every hop probed once a cycle, mtr style "
                                        "(Ctrl+Shift+W)")
+        from routemap.gui.mainwindow import DOMAIN_REMOTE_TIP, DOMAIN_TIP
+        self.w.domain_button.setEnabled(not remote and not self.busy() and not self.watching())
+        self.w.act_domain.setEnabled(self.w.domain_button.isEnabled())
+        self.w.domain_button.setToolTip(DOMAIN_REMOTE_TIP if remote else DOMAIN_TIP)
         self._refresh_reverse_action()
 
     def remote(self, agent, action: str, target: str):
@@ -1108,6 +1313,7 @@ class Controller(QObject):
     # ------------------------------------------------------- reverse trace ---
     def _refresh_reverse_action(self):
         ready = bool(self.current and not self.current.get("session") and not self.current.get("agent")
+                     and not self.current.get("domain")          # not combined with a domain trace
                      and reverse.destination(self.current["route"]) is not None)
         self.w.reverse_button.setVisible(ready)
         self.w.act_reverse.setEnabled(ready)
@@ -1817,7 +2023,7 @@ class Controller(QObject):
 # --------------------------------------------------------- the live trace ---
 
 def progressive_trace(target: str, settings: config.Settings, origin, *, on_line, on_progress,
-                      on_hop, cancel, abandon=None) -> dict:
+                      on_hop, cancel, abandon=None, address: str | None = None) -> dict:
     """Run the tool and place each hop as its line arrives. Blocking; worker thread.
 
     Two threads cooperate: this one reads the tool's output (and must never wait
@@ -1826,6 +2032,9 @@ def progressive_trace(target: str, settings: config.Settings, origin, *, on_line
     *on_hop* with the route so far after each. When the tool exits, the placer
     finishes what is queued and runs the final pass (ECMP and annotations).
     Stopping keeps whatever was traced.
+
+    *address* (0.6.0, a domain trace): trace this address, already found;
+    nothing is resolved or timed and no port is tested.
     """
     import copy
     import threading
@@ -1875,10 +2084,13 @@ def progressive_trace(target: str, settings: config.Settings, origin, *, on_line
 
     try:
         # 0.5.0-beta.1: one resolution, timed, and the trace goes to that address.
-        on_progress("dns", "started", "resolving")
-        resolved = probes.resolve(target, settings)
-        dns = probes.measure_dns(target, settings)
-        on_progress("dns", "done")
+        if address is None:
+            on_progress("dns", "started", "resolving")
+            resolved = probes.resolve(target, settings)
+            dns = probes.measure_dns(target, settings)
+            on_progress("dns", "done")
+        else:
+            resolved, dns = {"address": address}, None
         trace.destination = resolved["address"]
         result = service.run(target, settings, cancel=cancel, on_line=line_seen, address=resolved["address"])
         if not result.text.strip():
@@ -1892,8 +2104,20 @@ def progressive_trace(target: str, settings: config.Settings, origin, *, on_line
     finally:
         loop.call_soon_threadsafe(loop.stop)
         thread.join(timeout=2)
-    route.resolved, route.dns = resolved, dns
-    if settings.ports_with_trace and not result.cancelled and not (abandon and abandon.is_set()):
+        if not thread.is_alive():
+            # A trace that failed before its last hop leaves the placer
+            # waiting: end it here and close the loop, or it is destroyed
+            # pending ("Event loop is closed" on stderr).
+            left = asyncio.all_tasks(loop)
+            for task in left:
+                task.cancel()
+            if left:
+                loop.run_until_complete(asyncio.gather(*left, return_exceptions=True))
+            loop.close()
+    if address is None:
+        route.resolved, route.dns = resolved, dns
+    if address is None and settings.ports_with_trace and not result.cancelled \
+            and not (abandon and abandon.is_set()):
         on_progress("ports", "started", "testing ports")
         route.ports = probes.check_ports(resolved["address"], target, settings)
         on_progress("ports", "done")
@@ -1904,6 +2128,16 @@ def progressive_trace(target: str, settings: config.Settings, origin, *, on_line
 
 
 # ------------------------------------------------------------------ helpers ---
+
+def mapview_is_address(text: str) -> bool:
+    """Whether a validated target is an IP address rather than a name."""
+    import ipaddress
+    try:
+        ipaddress.ip_address(text.strip("[]"))
+        return True
+    except ValueError:
+        return False
+
 
 def mapview_public(address: str) -> bool:
     from routemap_engine.geo import classify_address
@@ -1930,7 +2164,23 @@ def write_export(fmt: str, path: str, current: dict, *, dark_png: bool = False,
     ins, cmp = current.get("insight"), current.get("comparison")
     label = service.tool_label(current.get("argv"))
     when = current.get("when") or _dt.datetime.now().astimezone()
-    if fmt == "json":
+    dom = current.get("domain")
+    if dom:
+        # A domain trace (0.6.0) exports all its routes: the first is the
+        # document's route, and the insight on screen goes with it only when it
+        # is that route's.
+        first = dom["block"]["addresses"][0]
+        if dom.get("selected") not in (None, 0):
+            ins = None
+        route, label = first["route"], service.tool_label(first.get("argv") or current.get("argv"))
+    if fmt == "json" and dom:
+        from routemap import domaintrace
+        text = domaintrace.export_json(dom, target=target, origin_how=current.get("origin_how"), insight=ins,
+                                       interface=current.get("interface"),
+                                       include_interface_addresses=include_interface_addresses)
+        with open(path, "w", encoding="utf-8") as handle:
+            handle.write(text)
+    elif fmt == "json":
         text = service.export_json(route, target=target, trace_text=current.get("trace_text", ""),
                                    argv=current.get("argv"), source=current.get("source", LOCAL),
                                    origin_how=current.get("origin_how"), insight=ins, comparison=cmp,
@@ -1939,7 +2189,21 @@ def write_export(fmt: str, path: str, current: dict, *, dark_png: bool = False,
                                    include_interface_addresses=include_interface_addresses)
         with open(path, "w", encoding="utf-8") as handle:
             handle.write(text)
+    elif fmt == "png" and dom and dom.get("selected") is None:
+        from routemap.gui import geometry
+        from routemap.gui.mapview import domain_view
+        routes = [a["route"] for a in dom["block"]["addresses"]]
+        image = mapview.render_png(
+            route, dark=dark_png, title=f"{target}: {len(routes)} addresses from {_city(route)}",
+            provenance=f"{DISPLAY_NAME} {VERSION} \u00b7 {report.stamp(when)} \u00b7 domain trace · "
+                       f"{geometry.ATTRIBUTION} · GeoNames CC BY 4.0"
+                       + (" · IP Geolocation by DB-IP" if any(mapview.uses_dbip(r) for r in routes) else ""),
+            domain=domain_view(dom["block"]))
+        if not image.save(path, "PNG"):
+            raise OSError(f"could not write {path}")
     elif fmt == "png":
+        if dom:
+            route = current["route"]          # the route chosen, alone
         from routemap.gui import geometry
         image = mapview.render_png(
             route, dark=dark_png, destination=target,
@@ -1963,7 +2227,7 @@ def write_export(fmt: str, path: str, current: dict, *, dark_png: bool = False,
                          hot_ms=settings.rtt_hot_ms, origin_cc=_origin_cc_of(route),
                          session=current.get("session"), reverse=current.get("reverse"),
                          reverse_cmp=_reverse_cmp(current), agent=current.get("agent"),
-                         interface=current.get("interface"))
+                         interface=current.get("interface"), domain=dom)
     elif fmt == "html":
         from routemap.gui import htmlreport
         htmlreport.write_html(path, route, target=target, trace_text=current.get("trace_text", ""),
@@ -1974,7 +2238,7 @@ def write_export(fmt: str, path: str, current: dict, *, dark_png: bool = False,
                               session=current.get("session"), reverse=current.get("reverse"),
                               reverse_cmp=_reverse_cmp(current), agent=current.get("agent"),
                               interface=current.get("interface"),
-                              interface_addresses=include_interface_addresses)
+                              interface_addresses=include_interface_addresses, domain=dom)
     else:
         raise ValueError(f"unknown export format {fmt!r}")
 

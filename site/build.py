@@ -468,7 +468,7 @@ SEARCH = {
                "fix common problems."),
     "/docs/guide/": ("{p} user guide: install, trace and read the map",
                      "Install {p}, run a first trace and read the result: what each source label means, the route "
-                     "summary, exports, pasting a trace, settings and RIPE Atlas."),
+                     "summary, domain traces, exports, pasting a trace, settings and RIPE Atlas."),
     "/docs/reading-a-traceroute/": ("How to read a traceroute: hops, round-trip times and stars",
                                     "What each line of a traceroute means, why round-trip times jump or drop, what "
                                     "the stars mean, and how to tell a slow hop from a slow path."),

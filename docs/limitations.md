@@ -85,6 +85,28 @@
   take another router there.
 - Discovery is not continuous: Live probes one flow per hop per cycle.
 
+## Domain traces
+
+- At most 8 addresses: one of each IP version for every host first (the
+  name's own, then mail servers by MX preference, then name servers), then
+  the places left in that order; the rest are listed, not traced. A domain
+  with many mail or name servers can still have some left out.
+- An IP version this computer cannot reach takes no place: on a network
+  without IPv6, every IPv6 address is listed as "no IPv6 on this computer".
+  Whether a route exists is asked of the system once per IP version, without
+  sending anything; a route that exists but leads nowhere shows as a failed
+  trace.
+- MX and NS come from this computer's own DNS servers over plain, unencrypted
+  DNS. A resolver that filters or rewrites answers (a VPN, a corporate or
+  ad-blocking resolver) changes what is traced; the result names the server
+  that answered.
+- Only the domain itself: no subdomains, no SPF, DMARC or other records, and
+  no zone transfer.
+- Routes are shown together or one at a time; shared hops are not merged and
+  there is no topology view.
+- From this computer only, not from an agent, and not combined with Watch or
+  Paths.
+
 ## Reverse traces
 
 - They need RIPE Atlas with your own key and credits (60 each), and Online

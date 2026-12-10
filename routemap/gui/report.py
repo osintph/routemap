@@ -191,13 +191,14 @@ def write_pdf(path: str, route: dict, *, target: str, trace_text: str, tool_labe
               comparison: dict | None = None, quiet_ms: float = 15.0, hot_ms: float = 60.0,
               origin_cc: str | None = None, session: dict | None = None, reverse: dict | None = None,
               reverse_cmp: dict | None = None, agent: dict | None = None,
-              interface: dict | None = None) -> None:
+              interface: dict | None = None, domain: dict | None = None) -> None:
     when = when or _dt.datetime.now().astimezone()
     writer = QPdfWriter(path)
     writer.setResolution(300)
     writer.setPageLayout(QPageLayout(QPageSize(QPageSize.A4), QPageLayout.Portrait,
                                      QMarginsF(16, 14, 16, 12), QPageLayout.Millimeter))
-    writer.setTitle(f"Continuous session to {target}" if session else f"Route to {target}")
+    writer.setTitle(f"Domain trace of {target}" if domain else
+                    f"Continuous session to {target}" if session else f"Route to {target}")
     writer.setCreator(f"{DISPLAY_NAME} {VERSION}")
     painter = QPainter(writer)
     painter.setRenderHint(QPainter.Antialiasing)
@@ -206,7 +207,7 @@ def write_pdf(path: str, route: dict, *, target: str, trace_text: str, tool_labe
     _compose(flow, route, target=target, trace_text=trace_text, tool_label=tool_label, origin_how=origin_how,
              source=source, when=when, include_trace=include_trace, insight=insight, comparison=comparison,
              quiet_ms=quiet_ms, hot_ms=hot_ms, origin_cc=origin_cc, session=session, reverse=reverse,
-             reverse_cmp=reverse_cmp, agent=agent, interface=interface)
+             reverse_cmp=reverse_cmp, agent=agent, interface=interface, domain=domain)
     flow.finish()
     painter.end()
 
@@ -216,9 +217,15 @@ def _compose(flow, route: dict, *, target: str, trace_text: str, tool_label: str
              comparison: dict | None = None, quiet_ms: float = 15.0, hot_ms: float = 60.0,
              origin_cc: str | None = None, session: dict | None = None, reverse: dict | None = None,
              reverse_cmp: dict | None = None, agent: dict | None = None, interface: dict | None = None,
-             interface_addresses: bool = False) -> None:
+             interface_addresses: bool = False, domain: dict | None = None) -> None:
     """Everything a report says, in order, through *flow*: the PDF's _Flow or
-    htmlreport.HtmlFlow, so the two can never say different things."""
+    htmlreport.HtmlFlow, so the two can never say different things. *domain*
+    (0.6.0): a domain trace, {"block", "rpki"}, reported by _compose_domain."""
+    if domain:
+        _compose_domain(flow, domain, target=target, tool_label=tool_label, origin_how=origin_how, when=when,
+                        include_trace=include_trace, interface=interface,
+                        interface_addresses=interface_addresses)
+        return
     hops = route.get("hops") or []
     placed = [h for h in hops if h.get("lat") is not None]
     unplaced = [h for h in hops if h.get("lat") is None]
@@ -291,36 +298,7 @@ def _compose(flow, route: dict, *, target: str, trace_text: str, tool_label: str
         _session_section(flow, route, session)
 
     flow.heading("Hops")
-    rows = []
-    for h in hops:
-        name = h.get("hostname") or ""
-        if len(h.get("hostnames") or []) > 1:
-            name += f" (+{len(h['hostnames']) - 1})"
-        address = h.get("address") or "*"
-        if len(h.get("addresses") or []) > 1:
-            address += f" (+{len(h['addresses']) - 1})"
-        detail = (((insight or {}).get("online") or {}).get("hops") or {}).get(str(h["hop"])) or {}
-        src = mapview.anycast_label(h) if h.get("source") == "anycast" else theme.SOURCE_SHORT.get(h.get("source"), "")
-        if h.get("source") == "ip-db":
-            src += " DB-IP" if h.get("ip_provider") == "dbip" else " RIPEstat"
-        rows.append([str(h["hop"]), mapview.place_label(h) if h.get("masked") else (h.get("place") or "not placed"),
-                     src,
-                     f"AS{h['asn']}" if h.get("asn") else "", RPKI_SHORT.get(detail.get("rpki"), ""),
-                     name, address,
-                     _fmt(h.get("min_rtt_ms")), "" if h.get("loss_pct") is None else f"{h['loss_pct']:.0f}%",
-                     ", ".join(NOTE_SHORT.get(a, a) for a in h.get("annotations") or [])])
-        if flow.full_columns:          # the app's own columns: RTT avg as well
-            rows[-1].insert(8, _fmt(h.get("avg_rtt_ms")))
-    if flow.full_columns:
-        limited = {(n, 9) for n, h in enumerate(hops) if rate_limited(h)}
-        flow.table(["#", "Location", "Source", "ASN", "RPKI", "Hostname", "IP address", "RTT min", "RTT avg",
-                    "Loss", "Notes"], rows, [7, 25, 18, 14, 12, 34, 22, 14, 14, 9, 18], align_right={0, 7, 8, 9},
-                   muted=limited)
-    else:
-        limited = {(n, 8) for n, h in enumerate(hops) if rate_limited(h)}
-        flow.table(["#", "Location", "Source", "ASN", "RPKI", "Hostname", "IP address", "RTT min", "Loss",
-                    "Notes"], rows, [7, 25, 18, 14, 12, 34, 22, 14, 9, 18], align_right={0, 7, 8},
-                   muted=limited)
+    _hops_table(flow, hops, insight)
 
     if route.get("paths"):
         _paths_section(flow, route)
@@ -367,6 +345,133 @@ def _compose(flow, route: dict, *, target: str, trace_text: str, tool_label: str
         flow.text(tool_label or "", 8.5, color=MUTED, gap=3)
         for line in trace_text.rstrip("\n").splitlines():
             flow.text(line or " ", 7.5, mono=True, gap=0.2)
+
+
+def _origin_text(origin: dict, origin_how: str | None) -> str:
+    how = {"ip": "from this machine's public IP; approximate, wrong on a VPN or exit node",
+           "city": "set in Settings (city)", "coords": "set in Settings (coordinates)",
+           "map": "picked on the map", "first-hop": "no origin set; anchored on the first located hop"}.get(
+        origin_how or origin.get("source") or "", "")
+    return f"{origin.get('label') or 'unknown'}, {how}" if how else (origin.get("label") or "unknown")
+
+
+def _compose_domain(flow, domain: dict, *, target: str, tool_label: str, origin_how: str | None,
+                    when: _dt.datetime, include_trace: bool, interface: dict | None,
+                    interface_addresses: bool) -> None:
+    """A domain trace (0.6.0): the facts, the summary table, what was not
+    traced and why, one map with every route in its colour, then each
+    route's hop table; the raw traces in an appendix."""
+    from routemap import domaintrace, netnotes
+    block, rpki = domain["block"], domain.get("rpki") or {}
+    addresses = block.get("addresses") or []
+    skipped = block.get("not_traced") or []
+    routes = [a.get("route") or {"hops": []} for a in addresses]
+    origin = (routes[0].get("origin") if routes else None) or {}
+    flow.text(f"Domain trace of {target}", 20, bold=True, gap=1)
+    flow.text(f"Traced {stamp(when)}", 10, color=MUTED, gap=4)
+    facts = [
+        ["Domain", target],
+        ["Origin", _origin_text(origin, origin_how)],
+        ["Trace", f"{len(addresses)} {'address' if len(addresses) == 1 else 'addresses'} traced from this "
+                  f"machine, at most {domaintrace.AT_ONCE} at a time: {tool_label}"],
+        ["Resolved by", domaintrace.resolver_text(block)],
+        ["Not traced", str(len(skipped)) if skipped else "none"],
+    ]
+    if netnotes.details_text(interface):
+        facts.append(["Interface", netnotes.details_text(interface)])
+        if interface_addresses and (interface.get("addresses") or interface.get("gateways")):
+            facts.append(["Addresses", ", ".join(interface.get("addresses") or []) or "none"])
+            facts.append(["Gateways", ", ".join(interface.get("gateways") or []) or "none"])
+    flow.table(None, facts, [28, 150], size=8.5)
+    for line in domaintrace.errors_text(block):
+        flow.text(f"Note: {line}.", 8.5, color=QColor("#a35a00"))
+
+    flow.heading("Addresses traced")
+    rows = [domaintrace.summary_cells(r) for r in domaintrace.summary_rows(block, rpki)]
+    flow.table(domaintrace.SUMMARY_HEADERS, rows, [13, 36, 27, 36, 25, 10, 19, 12], size=8, align_right={5})
+    if skipped:
+        flow.heading("Not traced")
+        family = block.get("family") or "auto"
+        flow.table(domaintrace.NOT_TRACED_HEADERS, [domaintrace.not_traced_cells(n, family=family) for n in skipped],
+                   [13, 40, 30, 95], size=8)
+
+    from routemap.gui.mapview import domain_view
+    view = domain_view(block)
+    dbip = any(mapview.uses_dbip(r) for r in routes)
+    credit = f"{geometry.ATTRIBUTION} · GeoNames CC BY 4.0" + (" · IP Geolocation by DB-IP" if dbip else "")
+    flow.map(lambda dark: mapview.render_png(routes[0] if routes else {"hops": []}, width=1800, height=1013,
+                                             title="", provenance=credit, dark=dark, domain=view),
+             1013 / 1800)
+
+    for index, (a, route) in enumerate(zip(addresses, routes)):
+        hops = route.get("hops") or []
+        placed = sum(1 for h in hops if h.get("lat") is not None)
+        flow.heading(f"Route {index + 1}: {domaintrace.route_label(a)}")
+        flow.text(f"{len(hops)} hops, {placed} placed on the map"
+                  + ("; stopped before it ended" if a.get("stopped") else "")
+                  + ("" if a.get("reached") else "; the address did not answer"), 8.5, color=MUTED)
+        for warning in route.get("warnings") or []:
+            flow.text(f"Note: {warning}", 8.5, color=QColor("#a35a00"))
+        _hops_table(flow, hops, None)
+        unplaced = [h for h in hops if h.get("lat") is None and h.get("address")]
+        for h in unplaced:
+            details = h.get("annotation_details") or []
+            why = details[0].split(": ", 1)[-1] if details else (h.get("reason") or "")
+            flow.text(f"Hop {h['hop']} ({h.get('hostname') or h.get('address')}) is not on the map: {why}", 8,
+                      color=MUTED, gap=1)
+
+    flow.heading("How locations were decided")
+    flow.text(METHOD, 8.5, color=MUTED)
+    flow.text("Map: Natural Earth (public domain). Cities: GeoNames, CC BY 4.0. Hostname "
+              f"rules: The CAIDA UCSD Hoiho - {when.strftime('%Y-%m-%d')}, "
+              "https://catalog.caida.org/dataset/hoiho. IP geolocation: RIPEstat (RIPE NCC)"
+              + (" and IP Geolocation by DB-IP (db-ip.com, CC BY 4.0)" if dbip else "") + "."
+              + (" RPKI states: RIPEstat (RIPE NCC)." if rpki else ""), 8, color=MUTED)
+
+    if include_trace and any((a.get("trace_text") or "").strip() for a in addresses):
+        flow.new_page()
+        flow.text("Appendix: raw traces", 12, bold=True, gap=1)
+        flow.text(tool_label or "", 8.5, color=MUTED, gap=3)
+        for index, a in enumerate(addresses):
+            if not (a.get("trace_text") or "").strip():
+                continue
+            flow.text(f"Route {index + 1}: {domaintrace.route_label(a)}", 9, bold=True, gap=1)
+            for line in a["trace_text"].rstrip("\n").splitlines():
+                flow.text(line or " ", 7.5, mono=True, gap=0.2)
+
+
+def _hops_table(flow, hops: list[dict], insight: dict | None) -> None:
+    """The hop table, with the app's columns where the flow has room for them."""
+    rows = []
+    for h in hops:
+        name = h.get("hostname") or ""
+        if len(h.get("hostnames") or []) > 1:
+            name += f" (+{len(h['hostnames']) - 1})"
+        address = h.get("address") or "*"
+        if len(h.get("addresses") or []) > 1:
+            address += f" (+{len(h['addresses']) - 1})"
+        detail = (((insight or {}).get("online") or {}).get("hops") or {}).get(str(h["hop"])) or {}
+        src = mapview.anycast_label(h) if h.get("source") == "anycast" else theme.SOURCE_SHORT.get(h.get("source"), "")
+        if h.get("source") == "ip-db":
+            src += " DB-IP" if h.get("ip_provider") == "dbip" else " RIPEstat"
+        rows.append([str(h["hop"]), mapview.place_label(h) if h.get("masked") else (h.get("place") or "not placed"),
+                     src,
+                     f"AS{h['asn']}" if h.get("asn") else "", RPKI_SHORT.get(detail.get("rpki"), ""),
+                     name, address,
+                     _fmt(h.get("min_rtt_ms")), "" if h.get("loss_pct") is None else f"{h['loss_pct']:.0f}%",
+                     ", ".join(NOTE_SHORT.get(a, a) for a in h.get("annotations") or [])])
+        if flow.full_columns:          # the app's own columns: RTT avg as well
+            rows[-1].insert(8, _fmt(h.get("avg_rtt_ms")))
+    if flow.full_columns:
+        limited = {(n, 9) for n, h in enumerate(hops) if rate_limited(h)}
+        flow.table(["#", "Location", "Source", "ASN", "RPKI", "Hostname", "IP address", "RTT min", "RTT avg",
+                    "Loss", "Notes"], rows, [7, 25, 18, 14, 12, 34, 22, 14, 14, 9, 18], align_right={0, 7, 8, 9},
+                   muted=limited)
+    else:
+        limited = {(n, 8) for n, h in enumerate(hops) if rate_limited(h)}
+        flow.table(["#", "Location", "Source", "ASN", "RPKI", "Hostname", "IP address", "RTT min", "Loss",
+                    "Notes"], rows, [7, 25, 18, 14, 12, 34, 22, 14, 9, 18], align_right={0, 7, 8},
+                   muted=limited)
 
 
 def _probes_section(flow: "_Flow", route: dict, where: str) -> None:

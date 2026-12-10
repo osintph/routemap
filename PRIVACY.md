@@ -43,6 +43,15 @@ Probes (none by default), nowhere else. Plain DNS is not encrypted. The trace
 then goes to the address that lookup returned. With Online lookups off (or
 `--offline`), only the system resolver is asked: the trace needs that lookup.
 
+**Domain traces** (Domain, or `--domain`) look up the domain's own addresses
+through your system resolver, ask the DNS servers this computer is set to use
+(and no other resolver) for its MX and NS records, look up each mail and name
+server's addresses through your system resolver, then trace at most 8 public
+addresses, two at a time, each with the same lookups as one trace. Plain DNS
+is not encrypted. Private, CGNAT and reserved addresses are never traced or
+looked up. With Online lookups on, each traced address goes to RIPEstat for
+the RPKI state of its prefix.
+
 **Port tests** (Ports, or Test these ports with every trace) send one TCP
 connection attempt to each chosen port of the traced address, at most 32, and
 for TLS ports a TLS ClientHello with the target's name; each connection is
@@ -116,6 +125,11 @@ raw trace. Interface addresses and gateways go in only with the same checkbox
 as the JSON export, off by default. The file makes no network requests when it
 is opened, so reading it tells nobody that it was read; whoever you send it to
 sees everything in it.
+
+**Domain traces.** History, the PDF and HTML reports and the JSON export keep
+every address traced and not traced, each route, and the address of the DNS
+server that answered the MX and NS queries (often your router or your VPN's
+resolver); whoever you send a report to sees it.
 
 Comparisons are made from routes already on this machine (the current trace,
 an export you choose, or your own Atlas measurements); nothing is stored for

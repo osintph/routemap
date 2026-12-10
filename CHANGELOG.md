@@ -18,7 +18,26 @@ uses [Semantic Versioning](https://semver.org/).
   or Letter. About 300 KB for a 16-hop trace. Interface addresses and gateways
   only with the Export dialog's checkbox or `--interface-addresses`.
 
+- **Domain trace** (Domain after Watch, Trace > Trace a Domain, Ctrl+Shift+D,
+  `--domain`): traces the addresses a domain uses for web (its own A and
+  AAAA), mail (MX, by preference) and DNS (NS), at most 8, two at a time, each
+  placed like a normal trace. Every host gets one address of each IP version
+  before any gets a second, and an IP version this computer cannot reach
+  takes no place ("no IPv6 on this computer"). One map shows every route in its own colour with
+  a legend; the Domain panel has one row per address (role, host name, address,
+  ASN and organisation, destination, hops, reached, RPKI) and lists every
+  address not traced with its reason; choosing a row shows that route alone.
+  MX and NS are asked only of this computer's own DNS servers, and the panel,
+  reports and JSON name the one that answered. Stop keeps the routes traced so
+  far. PNG, PDF and HTML exports carry every route; the JSON is format 6 with
+  `"kind": "domain"` and the first route at the top, which 0.5.0-beta.6 refuses
+  by name. History keeps one entry per domain trace. Not combined with Watch,
+  Paths or an agent.
+
 ### Changed
+- routemap-engine 0.10.0, pinned by hash: the domain lookup
+  (`routemap_engine.domain`), and every hop that is not placed now says why
+  (a hop several routers answered could show "not placed" with no reason).
 - The project site is deployed only with a release, or by a manual run of the
   "site" workflow; a push to main no longer starts a site run. Such runs waited
   at the downloads gate after every merge and held back the release's own site

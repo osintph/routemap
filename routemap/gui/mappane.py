@@ -169,10 +169,18 @@ class MapPane(QWidget):
         self.globe.set_comparison(ghost, marks)
 
     def clear_overlays(self):
-        """Forget a selected path and a reverse trace; the next drawing leaves them out."""
+        """Forget a selected path, a reverse trace and a domain trace's routes;
+        the next drawing leaves them out."""
         for view in (self.flat, self.globe):
             view.selected_path = None
             view.reverse_route = view.reverse_cmp = None
+            view.domain, view.domain_selected = None, None
+
+    def set_domain(self, domain, selected=None):
+        """A domain trace's routes (0.6.0): all in their colours, or with
+        *selected* the route on screen alone."""
+        self.flat.set_domain(domain, selected)
+        self.globe.set_domain(domain, selected)
 
     def set_selected_path(self, path_id):
         self.flat.set_selected_path(path_id)

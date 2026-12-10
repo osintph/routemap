@@ -6,11 +6,11 @@ import pathlib
 import re
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
-# routemap-engine 0.9.0 on PyPI, the same bytes as the GitHub release files
-# (compared by digest 2026-11-09).
-ENGINE_RELEASE = "0.9.0"
-ENGINE_HASHES = {"1c6908b60b3d5ae8dec89f1bc693b7d20c6965fc70109eb9d2ef40c30e151f47",   # wheel
-                 "891b1e490a783a80e528ae841442277495a9d0c149258a88783267a713471f48"}   # sdist
+# routemap-engine 0.10.0 on PyPI, the same bytes as the GitHub release files
+# (compared by digest 2026-12-10).
+ENGINE_RELEASE = "0.10.0"
+ENGINE_HASHES = {"44af60f26a210518c8c6c8edf2add3bdf93087d28044c76896fb5baf75bf91bf",   # wheel
+                 "972891f35ef056f4d6bb7efbdacb8879841d76b0d08815bf94fe170597cfcf62"}   # sdist
 
 
 def _lock() -> str:
