@@ -4,6 +4,14 @@ All notable changes to this project are documented here. The format is based
 on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Changed
+- The project site is deployed only with a release, or by a manual run of the
+  "site" workflow; a push to main no longer starts a site run. Such runs waited
+  at the downloads gate after every merge and held back the release's own site
+  deploy. A docs-only update between releases is a manual run (site/README.md).
+
 ## [0.5.0-beta.6] - 2026-12-10
 
 A maintenance release. Quitting while something runs no longer crashes the app,

@@ -164,3 +164,27 @@ def test_every_helper_nuitka_needs_on_windows_is_provided_checked():
     assert "$DEPENDS_SHA256" in run and "sha256sum -c" in run
     # Nuitka's own layout: <downloads cache>/depends/<architecture>/<zip name>.
     assert "/depends/x86_64" in run and "depends22_x64.zip" in run
+
+
+# A job in the "downloads" environment waits for the maintainer's approval and,
+# through its concurrency group, holds back every later run of that workflow.
+# Started by a push to a branch, such a run waited at the gate after every merge
+# and blocked the release's own site job (0.5.0-beta.6, 10 Dec 2026). Such a
+# workflow starts only from a release (a pushed tag, or a call from the release
+# workflow) or by hand.
+GATED_TRIGGERS = {"workflow_call", "workflow_dispatch", "push"}
+
+
+@pytest.mark.parametrize("path", WORKFLOWS, ids=ids)
+def test_a_gated_workflow_starts_only_from_a_release_or_by_hand(path):
+    doc = _load(path)
+    gated = any((job or {}).get("environment") in ("downloads", {"name": "downloads"})
+                for job in (doc.get("jobs") or {}).values())
+    if not gated:
+        return
+    on = doc.get("on", doc.get(True))
+    triggers = {on} if isinstance(on, str) else set(on or {})
+    assert triggers <= GATED_TRIGGERS, f"{path.name}: {sorted(triggers - GATED_TRIGGERS)}"
+    push = (on or {}).get("push") if isinstance(on, dict) else None
+    if push is not None:
+        assert set(push) == {"tags"}, f"{path.name}: a push may start it only for a tag, not {sorted(push)}"
