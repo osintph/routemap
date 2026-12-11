@@ -329,9 +329,9 @@ pyside6-essentials==6.11.2 \
     # via
     #   pyside6
     #   pyside6-addons
-routemap-engine==0.10.0 \
-    --hash=sha256:44af60f26a210518c8c6c8edf2add3bdf93087d28044c76896fb5baf75bf91bf \
-    --hash=sha256:972891f35ef056f4d6bb7efbdacb8879841d76b0d08815bf94fe170597cfcf62
+routemap-engine==0.10.1 \
+    --hash=sha256:704e1605dae4ac47c89ada153e13b6200dda8dd7eab96799d560c18f7eb97293 \
+    --hash=sha256:e1e452fe8fafbd1c27c34b8921bcb53859b1ac20af21b67dc61980a2de4740f0
     # via -r requirements/app.in
 shiboken6==6.11.2 \
     --hash=sha256:4bbbd6fa4d7cff5ec5e12bc4c10e1d845fa30c89457ecb13cc64f7bddb77f6f9 \

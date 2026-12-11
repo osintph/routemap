@@ -38,6 +38,14 @@ def test_the_value_is_the_one_given_to_ripe_and_ripestat_accepts_it():
     assert re.fullmatch(r"[A-Za-z0-9_-]+", service.SOURCEAPP)
 
 
+def test_a_remote_agent_identifies_itself_as_this_app_does():
+    """"From the agent's public IP" makes the server look itself up at RIPEstat
+    with the engine's agent value; it must be the value given to RIPE NCC."""
+    from routemap_engine import agent, ripe
+    assert agent.SOURCEAPP == service.SOURCEAPP
+    assert ripe.check_sourceapp(service.SOURCEAPP) == service.SOURCEAPP
+
+
 def _calls():
     """(file, line, function name, sourceapp expression or None, enclosing
     function's parameters) for every call that can reach RIPEstat."""
