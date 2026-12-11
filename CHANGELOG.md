@@ -40,9 +40,12 @@ uses [Semantic Versioning](https://semver.org/).
   confirmed that Route Map may use RIPEstat data. It names the app, nothing
   about you; PRIVACY.md, Help > Privacy and the guide say so. A test sweeps
   every call that can reach RIPEstat for it.
-- routemap-engine 0.10.0, pinned by hash: the domain lookup
-  (`routemap_engine.domain`), and every hop that is not placed now says why
-  (a hop several routers answered could show "not placed" with no reason).
+- routemap-engine 0.10.1, pinned by hash: the domain lookup
+  (`routemap_engine.domain`), every hop that is not placed now says why (a hop
+  several routers answered could show "not placed" with no reason), a remote
+  agent's own RIPEstat lookup ("from the agent's public IP") carries
+  `sourceapp=routemap` too, and a `sourceapp` RIPEstat would not accept is
+  refused before any request.
 - The project site is deployed only with a release, or by a manual run of the
   "site" workflow; a push to main no longer starts a site run. Such runs waited
   at the downloads gate after every merge and held back the release's own site
