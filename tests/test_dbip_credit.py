@@ -53,8 +53,9 @@ def test_every_form_carries_db_ips_own_text_and_geonames_cc_by_3():
     for form in (dbip.CREDIT, dbip.CREDIT_SHORT, dbip.CREDIT_REPORT):
         assert form.startswith("IP Geolocation by DB-IP"), form
         assert "GeoNames" in form and "CC BY 3.0" in form, form
-    assert "IP Geolocation by <a href='https://db-ip.com'>DB-IP</a>" in dbip.CREDIT_HTML
-    assert "https://www.geonames.org" in dbip.CREDIT_HTML and "CC BY 3.0" in dbip.CREDIT_HTML
+    links = re.findall(r"<a href='([^']*)'>([^<]*)</a>", dbip.CREDIT_HTML)
+    assert links == [(dbip.ATTRIBUTION_URL, "DB-IP"), (dbip.GEONAMES_URL, "GeoNames")], links
+    assert dbip.CREDIT_HTML.startswith("IP Geolocation by <a ") and "CC BY 3.0" in dbip.CREDIT_HTML
     assert "http" not in dbip.CREDIT_REPORT, "the HTML report names no fetchable address"
 
 
