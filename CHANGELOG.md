@@ -4,7 +4,13 @@ All notable changes to this project are documented here. The format is based
 on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project
 uses [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.6.0-beta.1] - 2026-12-11
+
+Two new features: an HTML report that any browser opens offline, and a domain
+trace that maps a domain's web, mail and DNS servers together. RIPEstat
+requests now identify the app as `sourceapp=routemap`, GeoNames is credited
+with DB-IP, and Watch keeps its AS numbers again. The engine is
+routemap-engine 0.10.1.
 
 ### Added
 - **HTML report** (File > Export, `--html FILE`): one self-contained file that
@@ -17,7 +23,6 @@ uses [Semantic Versioning](https://semver.org/).
   is no script), shows every value from the network as text, and prints on A4
   or Letter. About 300 KB for a 16-hop trace. Interface addresses and gateways
   only with the Export dialog's checkbox or `--interface-addresses`.
-
 - **Domain trace** (Domain after Watch, Trace > Trace a Domain, Ctrl+Shift+D,
   `--domain`): traces the addresses a domain uses for web (its own A and
   AAAA), mail (MX, by preference) and DNS (NS), at most 8, two at a time, each
