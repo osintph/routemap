@@ -551,7 +551,8 @@ instead of at RIPEstat: **Download**, **Import File** (copy
 on another machine) or **Not Now**. Until it is installed, the Source column
 says `ip-db (RIPEstat, online)`. Both files are updated monthly by DB-IP; use
 **Settings > Sources > Update now** or `routemap data update`. Licence: CC BY
-4.0, IP Geolocation by DB-IP.
+4.0, IP Geolocation by DB-IP; part of DB-IP's data is from GeoNames (CC BY
+3.0), which every credit for DB-IP names too.
 
 ## RIPE Atlas mode
 

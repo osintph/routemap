@@ -8,7 +8,10 @@ DB-IP Lite ASN, month in `dbip-asn-lite.month`, from
 
 **Licence: Creative Commons Attribution 4.0 International.** Attribution:
 "IP Geolocation by DB-IP" with a link to https://db-ip.com, shown in About,
-Help > Third-Party Notices, the map, and every export.
+Help > Third-Party Notices, the map, and every export, always with "part of
+DB-IP's data is from GeoNames (CC BY 3.0)": DB-IP's terms (db-ip.com/tos.php,
+Acknowledgement) say part of its data comes from the GeoNames database.
+`routemap/dbip.py` holds the wording (CREDIT, CREDIT_SHORT, CREDIT_HTML).
 
 Shipped so the AS path works offline from the first trace. It is unpacked into
 the data folder on first use (`routemap/dbip.py`); Settings > Sources > Update

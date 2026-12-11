@@ -1977,7 +1977,7 @@ class Controller(QObject):
             f"<a href='https://github.com/osintph/routemap-engine'>routemap-engine</a>"
             f"{_html(engine_line().removeprefix('routemap-engine'))} (AGPL-3.0)<br><br>"
             "Hostname rules: CAIDA Hoiho. IP geolocation and route details: RIPEstat and RIPE Atlas "
-            "(RIPE NCC); IP Geolocation by <a href='https://db-ip.com'>DB-IP</a> (CC BY 4.0). "
+            f"(RIPE NCC); {dbip.CREDIT_HTML}. "
             "Cities: GeoNames, CC BY 4.0. Map: Natural Earth. Carrier sites: Arelion's looking "
             "glass. Built with Qt."
             + ("<br><br>" + (f"<a href='{SITE_URL}'>{SITE_URL}</a> \u00b7 " if SITE_LINKED else "")
@@ -2197,7 +2197,7 @@ def write_export(fmt: str, path: str, current: dict, *, dark_png: bool = False,
             route, dark=dark_png, title=f"{target}: {len(routes)} addresses from {_city(route)}",
             provenance=f"{DISPLAY_NAME} {VERSION} \u00b7 {report.stamp(when)} \u00b7 domain trace · "
                        f"{geometry.ATTRIBUTION} · GeoNames CC BY 4.0"
-                       + (" · IP Geolocation by DB-IP" if any(mapview.uses_dbip(r) for r in routes) else ""),
+                       + (f" · {mapview.ATTRIBUTION_DBIP}" if any(mapview.uses_dbip(r) for r in routes) else ""),
             domain=domain_view(dom["block"]))
         if not image.save(path, "PNG"):
             raise OSError(f"could not write {path}")
@@ -2210,7 +2210,7 @@ def write_export(fmt: str, path: str, current: dict, *, dark_png: bool = False,
             title=png_title(route, target, current.get("agent")),
             provenance=f"{DISPLAY_NAME} {VERSION} \u00b7 {report.stamp(when)} \u00b7 "
                        f"{label or current.get('source', '')} · {geometry.ATTRIBUTION} · "
-                       "GeoNames CC BY 4.0" + (" · IP Geolocation by DB-IP" if mapview.uses_dbip(route) else "") +
+                       "GeoNames CC BY 4.0" + (f" · {mapview.ATTRIBUTION_DBIP}" if mapview.uses_dbip(route) else "") +
                        ((" · through " + current["interface"]["label"])
                         if (current.get("interface") or {}).get("kind") == netnotes.TUNNEL else ""),
             quiet_ms=settings.rtt_quiet_ms, hot_ms=settings.rtt_hot_ms,

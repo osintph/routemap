@@ -37,12 +37,13 @@ from PySide6.QtWidgets import (QFrame, QGraphicsItem, QGraphicsObject, QGraphics
                                QGraphicsScene, QGraphicsView, QHBoxLayout, QLabel, QToolButton,
                                QVBoxLayout, QWidget)
 
+from routemap import dbip
 from routemap.gui import arcs, geometry, navigation, theme
 from routemap.gui.text import markup, plain
 
 SCALE = 4.0           # scene units per degree
 ATTRIBUTION_BASE = "Natural Earth · GeoNames"
-ATTRIBUTION_DBIP = "IP Geolocation by DB-IP"
+ATTRIBUTION_DBIP = dbip.CREDIT_SHORT
 
 
 def uses_dbip(route: dict | None) -> bool:

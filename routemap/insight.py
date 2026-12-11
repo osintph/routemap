@@ -260,7 +260,7 @@ def attributions(insight: dict | None) -> list[str]:
     """The credits an export must carry for what it shows."""
     out = []
     if insight and (insight.get("databases") or {}).get("asn") or (insight or {}).get("as_path"):
-        out.append(f"{dbip.ATTRIBUTION} ({dbip.ATTRIBUTION_URL}, {dbip.LICENCE})")
+        out.append(dbip.CREDIT)
     online = (insight or {}).get("online") or {}
     if online.get("status") not in (None, OFF):
         out.append("RIPE NCC RIPEstat (stat.ripe.net)")
