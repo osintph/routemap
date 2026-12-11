@@ -66,6 +66,13 @@ routemap-engine 0.10.1.
   checks every copy of the DB-IP credit for it.
 
 ### Fixed
+- **The footer of a map image no longer runs into its legend.** In a PNG
+  export the line with the version, date and credits started under the
+  legend's last row (an 8-route domain trace showed it most; a single route
+  was affected too). It now sits to the legend's right, wrapped onto a second
+  line where needed, or below the legend when there is no room beside it. The
+  PDF and HTML map images use the same layout. A test renders 1 to 8 routes
+  and a single route at every export size and checks that the two never meet.
 - **Watch lost the AS numbers.** The ASN column of the Watch hop table was empty
   for every hop, and a hop's details said "ASN unknown" and "AS overview n/a",
   while the route summary showed the AS path. The ASNs were added to a copy of

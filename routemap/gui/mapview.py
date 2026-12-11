@@ -1694,8 +1694,13 @@ def render_png(route: dict, *, width: int = 1600, height: int = 900, dark: bool 
                title: str = "", provenance: str = "", destination: str | None = None,
                quiet_ms: float = 15.0, hot_ms: float = 60.0, ghost: dict | None = None,
                marks: dict | None = None, reverse: dict | None = None,
-               reverse_cmp: dict | None = None, domain: dict | None = None) -> QImage:
+               reverse_cmp: dict | None = None, domain: dict | None = None,
+               layout: dict | None = None) -> QImage:
     """The full route extent rendered off-screen, with legend and provenance.
+    The provenance line never covers the legend: it sits to the legend's
+    right, wrapped at its " · " separators, or across the foot of the image
+    with the legend raised above it when that space is too narrow. *layout*,
+    when given, is filled with the rectangles drawn ("legend", "footer").
     *ghost* and *marks* draw a comparison, as on screen; a path discovery's
     branches are drawn when the route has them, and *reverse* draws a reverse
     trace over it. *domain* (0.6.0) draws a domain trace's routes, each in
@@ -1730,9 +1735,25 @@ def render_png(route: dict, *, width: int = 1600, height: int = 900, dark: bool 
     painter.setRenderHints(QPainter.Antialiasing | QPainter.TextAntialiasing)
     scene.render(painter, QRectF(0, 0, width, height), source, Qt.KeepAspectRatio)
 
-    from routemap.gui.globeview import paint_legend
-    paint_legend(painter, QPointF(24, height - 24), palette, route, quiet_ms, hot_ms, size=1.35,
-                 reverse=reverse is not None and domain is None, domain=domain)
+    from routemap.gui.globeview import legend_size, paint_legend
+    rev = reverse is not None and domain is None
+    legend_w, _legend_h = legend_size(palette, route, quiet_ms, hot_ms, size=1.35, reverse=rev, domain=domain)
+    pfont = QFont()
+    pfont.setPixelSize(15)
+    pm = QFontMetricsF(pfont)
+    margin, gap = 24, 16
+    beside = width - margin - (margin + legend_w + gap)      # room to the legend's right
+    lines = _wrap_provenance(provenance, pm, beside) if provenance else []
+    if lines and (beside < FOOTER_MIN_BESIDE or len(lines) > FOOTER_MAX_LINES
+                  or max(pm.horizontalAdvance(t) for t in lines) > beside):
+        # Too narrow beside the legend: the footer runs across the foot of the
+        # image and the legend stands above it.
+        lines = _wrap_provenance(provenance, pm, width - 2 * margin)
+        legend_bottom = height - margin - len(lines) * pm.lineSpacing() - gap
+    else:
+        legend_bottom = height - margin
+    legend_rect = paint_legend(painter, QPointF(margin, legend_bottom), palette, route, quiet_ms, hot_ms,
+                               size=1.35, reverse=rev, domain=domain)
 
     # Title top left, provenance bottom right.
     if title:
@@ -1747,13 +1768,35 @@ def render_png(route: dict, *, width: int = 1600, height: int = 900, dark: bool 
         painter.drawRoundedRect(QRectF(24, 24, tw, tm.height() + 16), 10, 10)
         painter.setPen(palette.overlay_fg)
         painter.drawText(QPointF(40, 32 + tm.ascent()), title)
-    if provenance:
-        pfont = QFont()
-        pfont.setPixelSize(15)
+    footer = []
+    if lines:
         painter.setFont(pfont)
-        pm = QFontMetricsF(pfont)
-        pw = pm.horizontalAdvance(provenance)
         painter.setPen(palette.overlay_muted)
-        painter.drawText(QPointF(width - pw - 24, height - 20), provenance)
+        baseline = height - 20 - (len(lines) - 1) * pm.lineSpacing()
+        for text in lines:
+            pw = pm.horizontalAdvance(text)
+            x = width - pw - margin
+            painter.drawText(QPointF(x, baseline), text)
+            footer.append(QRectF(x, baseline - pm.ascent(), pw, pm.height()))
+            baseline += pm.lineSpacing()
     painter.end()
+    if layout is not None:
+        layout.update(legend=legend_rect, footer=footer)
     return image
+
+
+FOOTER_MIN_BESIDE = 320     # px: narrower than this beside the legend, the footer goes below it
+FOOTER_MAX_LINES = 3
+
+
+def _wrap_provenance(text: str, metrics: QFontMetricsF, room: float) -> list[str]:
+    """*text* in lines no wider than *room*, broken at its " · " separators
+    (a single part wider than *room* keeps a line of its own)."""
+    lines: list[str] = []
+    for part in text.split(" \u00b7 "):
+        candidate = f"{lines[-1]} \u00b7 {part}" if lines else part
+        if lines and metrics.horizontalAdvance(candidate) <= room:
+            lines[-1] = candidate
+        else:
+            lines.append(part)
+    return lines

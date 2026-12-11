@@ -738,12 +738,8 @@ def legend_rows(route: dict, pal: theme.Palette, quiet_ms: float, hot_ms: float)
             for k, v in _legend_rows(route, pal, quiet_ms, hot_ms)]
 
 
-def paint_legend(p: QPainter, bottom_left: QPointF, pal: theme.Palette, route: dict,
-                 quiet_ms: float, hot_ms: float, size: float = 1.0, reverse: bool = False,
-                 domain: dict | None = None) -> QRectF:
-    """The flat map's legend, painted: sources used, the RTT step colours,
-    then any discovered paths and a reverse trace; for a domain trace's
-    routes shown together, one line per route."""
+def _legend_layout(pal: theme.Palette, route: dict, quiet_ms: float, hot_ms: float, size: float,
+                   reverse: bool, domain: dict | None):
     if domain is not None:
         from routemap.gui.mapview import domain_legend_rows
         rows = domain_legend_rows(domain, pal)
@@ -751,13 +747,30 @@ def paint_legend(p: QPainter, bottom_left: QPointF, pal: theme.Palette, route: d
         rows = _legend_rows(route, pal, quiet_ms, hot_ms, reverse)
     font = QFont()
     font.setPixelSize(round(12 * size))
-    bold = QFont(font)
-    bold.setBold(True)
     m = QFontMetricsF(font)
     line_h = m.height() + 3 * size
     texts = [theme.SOURCE_LABELS[v] if k == "dot" else (v if k == "title" else v[1]) for k, v in rows]
     width = max(m.horizontalAdvance(t) for t in texts) + 44 * size
     height = line_h * len(rows) + 16 * size
+    return rows, font, m, line_h, width, height
+
+
+def legend_size(pal: theme.Palette, route: dict, quiet_ms: float, hot_ms: float, size: float = 1.0,
+                reverse: bool = False, domain: dict | None = None) -> tuple[float, float]:
+    """(width, height) of the legend paint_legend would paint, without painting it."""
+    _rows, _font, _m, _lh, width, height = _legend_layout(pal, route, quiet_ms, hot_ms, size, reverse, domain)
+    return width, height
+
+
+def paint_legend(p: QPainter, bottom_left: QPointF, pal: theme.Palette, route: dict,
+                 quiet_ms: float, hot_ms: float, size: float = 1.0, reverse: bool = False,
+                 domain: dict | None = None) -> QRectF:
+    """The flat map's legend, painted: sources used, the RTT step colours,
+    then any discovered paths and a reverse trace; for a domain trace's
+    routes shown together, one line per route."""
+    rows, font, m, line_h, width, height = _legend_layout(pal, route, quiet_ms, hot_ms, size, reverse, domain)
+    bold = QFont(font)
+    bold.setBold(True)
     box = QRectF(bottom_left.x(), bottom_left.y() - height, width, height)
     p.save()
     p.setPen(QPen(pal.coast, 1))
