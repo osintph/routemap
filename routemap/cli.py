@@ -816,7 +816,7 @@ def cmd_data(args) -> int:
                 note = " (bundled)" if db.bundled else ""
                 stale = "; a newer month is out: routemap data update" if dbip.is_stale(db) else ""
                 print(f"{kind}: {db.month}{note}, {db.path}{stale}")
-        print(f"{dbip.ATTRIBUTION} ({dbip.ATTRIBUTION_URL}), {dbip.LICENCE}")
+        print(dbip.CREDIT)
         return 0
     if args.action == "import":
         if not args.file:

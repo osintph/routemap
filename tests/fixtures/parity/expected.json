@@ -49,7 +49,7 @@
   "silent stretch or country only"
  ],
  "map": {
-  "credit": "Natural Earth \u00b7 GeoNames \u00b7 IP Geolocation by DB-IP",
+  "credit": "Natural Earth \u00b7 GeoNames \u00b7 IP Geolocation by DB-IP, in part from GeoNames (CC BY 3.0)",
   "groups": 11,
   "markers": 11,
   "multi_responder_hops": [

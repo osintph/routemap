@@ -45,6 +45,12 @@ uses [Semantic Versioning](https://semver.org/).
 - Build and test tools: Nuitka 4.4.1 (it compiles the shipped binaries),
   Playwright 1.65.3 for the site's consent tests, fonttools 4.69.1 and
   PyYAML 6.0.4. Dependabot no longer holds Playwright back.
+- **GeoNames is credited wherever DB-IP is.** DB-IP's terms say part of its
+  data comes from GeoNames (CC BY 3.0), so "IP Geolocation by DB-IP" is now
+  followed by that credit in About, the map footer, Settings, Help >
+  Third-Party Notices, PNG, PDF and HTML exports, the JSON attributions,
+  `routemap data status` and the site. One wording in `routemap/dbip.py`; a test
+  checks every copy of the DB-IP credit for it.
 
 ### Fixed
 - **Watch lost the AS numbers.** The ASN column of the Watch hop table was empty

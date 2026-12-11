@@ -41,7 +41,7 @@ named in the application's About box.
 |---|---|---|
 | City list | Creative Commons Attribution 4.0 | GeoNames, https://www.geonames.org/ |
 | World map, 1:50m and 1:10m, populated places | Public domain | Natural Earth, https://www.naturalearthdata.com/ |
-| IP to ASN (bundled) and IP to City (downloaded on request) | Creative Commons Attribution 4.0, https://creativecommons.org/licenses/by/4.0/ | IP Geolocation by DB-IP, https://db-ip.com |
+| IP to ASN (bundled) and IP to City (downloaded on request) | Creative Commons Attribution 4.0, https://creativecommons.org/licenses/by/4.0/ | IP Geolocation by DB-IP, https://db-ip.com. Part of DB-IP's data is from GeoNames, https://www.geonames.org/, Creative Commons Attribution 3.0, https://creativecommons.org/licenses/by/3.0/ |
 | Carrier site codes | Facts from the carrier's own published router list | Arelion looking glass, https://lg.twelve99.net/ |
 
 ## Online services the application queries

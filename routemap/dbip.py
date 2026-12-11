@@ -1,7 +1,8 @@
 """
 The DB-IP Lite databases: where they live, how they arrive, which one is in use.
 
-Two files, both CC BY 4.0 ("IP Geolocation by DB-IP", https://db-ip.com):
+Two files, both CC BY 4.0 ("IP Geolocation by DB-IP", https://db-ip.com; part
+of DB-IP's data is from GeoNames, CC BY 3.0, so the credit names both):
 
   ASN Lite   about 9 MB. Shipped inside the app (gzipped, routemap/data/), so
              the AS path works offline from the first trace. Unpacked once into
@@ -38,6 +39,24 @@ URL = "https://download.db-ip.com/free/dbip-{kind}-lite-{month}.mmdb.gz"
 ATTRIBUTION = "IP Geolocation by DB-IP"
 ATTRIBUTION_URL = "https://db-ip.com"
 LICENCE = "CC BY 4.0"
+# DB-IP's terms (db-ip.com/tos.php, "Acknowledgement"): "Part of the data
+# provided in the DB-IP products and services is sourced from the GeoNames
+# database", licensed CC BY 3.0. So GeoNames is credited wherever DB-IP is.
+GEONAMES = "GeoNames"
+GEONAMES_URL = "https://www.geonames.org"
+GEONAMES_LICENCE = "CC BY 3.0"
+# For a map footer or an image's credit line, where space is short.
+CREDIT_SHORT = f"{ATTRIBUTION}, in part from {GEONAMES} ({GEONAMES_LICENCE})"
+# For a report, a dialog, the JSON attributions and the notices.
+CREDIT = (f"{ATTRIBUTION} ({ATTRIBUTION_URL}, {LICENCE}); part of DB-IP's data is from "
+          f"{GEONAMES} ({GEONAMES_URL}, {GEONAMES_LICENCE})")
+# For the PDF and HTML reports, whose text names sites without a link
+# (the HTML report holds no address a browser could fetch).
+CREDIT_REPORT = (f"{ATTRIBUTION} (db-ip.com, {LICENCE}); part of DB-IP's data is from "
+                 f"{GEONAMES} (geonames.org, {GEONAMES_LICENCE})")
+# The same, with links, for the window's rich text.
+CREDIT_HTML = (f"IP Geolocation by <a href='{ATTRIBUTION_URL}'>DB-IP</a> ({LICENCE}); part of DB-IP's "
+               f"data is from <a href='{GEONAMES_URL}'>{GEONAMES}</a> ({GEONAMES_LICENCE})")
 BUNDLED_ASN = "data/dbip-asn-lite.mmdb.gz"
 DOWNLOAD_TIMEOUT = 60.0
 # Ceilings well above the real files (City Lite is about 60 MB packed and

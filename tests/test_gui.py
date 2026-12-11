@@ -408,6 +408,9 @@ def test_the_map_credits_db_ip_as_soon_as_offline_asns_are_shown(app):
     controller._after_result()
     assert "DB-IP" in window.map.flat.attribution.text()
     assert "DB-IP" in window.map.globe.attribution.text()
+    from routemap import dbip
+    for view in (window.map.flat, window.map.globe):
+        assert dbip.CREDIT_SHORT in view.attribution.text(), "GeoNames is credited with DB-IP"
     window.close()
 
 

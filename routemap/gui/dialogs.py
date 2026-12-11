@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (QButtonGroup, QCheckBox, QComboBox, QDialog, QDia
 
 from routemap.__about__ import (CONTACT_EMAIL, DISPLAY_NAME, DONATE_ADDRESSES, DONATE_LINKS,
                                 DONATE_URL, DONATIONS_PAY_FOR, SITE_LINKED)
+from routemap import dbip
 from routemap.config import ORIGIN_AUTO, ORIGIN_CITY, ORIGIN_COORDS, ORIGIN_MAP, Settings
 from routemap_engine.atlas import TRACEROUTE_CREDITS
 from routemap_engine.runner import DEFAULT_FLAGS
@@ -414,8 +415,7 @@ class SettingsDialog(QDialog):
         data.addWidget(self.update_data)
         data.addWidget(self.import_data)
         layout.addLayout(data)
-        layout.addWidget(_note("DB-IP Lite, CC BY 4.0: IP Geolocation by "
-                               "<a href='https://db-ip.com'>DB-IP</a>. Updated monthly; "
+        layout.addWidget(_note(f"DB-IP Lite: {dbip.CREDIT_HTML}. Updated monthly; "
                                "<code>routemap data update</code> does the same from a terminal."))
         self.refresh_databases()
         self.online.toggled.connect(self._online_toggled)
@@ -1682,7 +1682,7 @@ class CityDatabaseDialog(QDialog):
             "geolocation database. With DB-IP Lite City on this machine that lookup stays here; "
             "without it, the hop addresses are sent to RIPEstat. The file is about 60 MB to "
             "download (127 MB on disk), from download.db-ip.com, and is updated monthly. "
-            "Licence CC BY 4.0, IP Geolocation by <a href='https://db-ip.com'>DB-IP</a>."))
+            f"{dbip.CREDIT_HTML}."))
         layout.addWidget(_note("No internet on this machine? Import a file copied from elsewhere. "
                                "You can do either later in Settings › Sources."))
         buttons = QDialogButtonBox()

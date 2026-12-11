@@ -13,6 +13,7 @@ import datetime as _dt
 from PySide6.QtCore import QMarginsF, QRectF, QSizeF, Qt
 from PySide6.QtGui import QColor, QFont, QFontDatabase, QFontMetricsF, QPageLayout, QPageSize, QPainter, QPdfWriter, QPen
 
+from routemap import dbip as _dbip
 from routemap import service
 from routemap.__about__ import DISPLAY_NAME, VERSION
 from routemap.gui import geometry, mapview, theme
@@ -283,7 +284,7 @@ def _compose(flow, route: dict, *, target: str, trace_text: str, tool_label: str
     _probes_section(flow, route, f"{agent.get('name')} (agent)" if agent else "this computer")
 
     credit = f"{geometry.ATTRIBUTION} · GeoNames CC BY 4.0" + (
-        " · IP Geolocation by DB-IP" if mapview.uses_dbip(route) else "")
+        f" · {mapview.ATTRIBUTION_DBIP}" if mapview.uses_dbip(route) else "")
     flow.map(lambda dark: mapview.render_png(route, width=1800, height=1013, title="", provenance=credit, dark=dark,
                                              destination=target, quiet_ms=quiet_ms, hot_ms=hot_ms,
                                              reverse=(reverse or {}).get("route"), reverse_cmp=reverse_cmp),
@@ -335,7 +336,7 @@ def _compose(flow, route: dict, *, target: str, trace_text: str, tool_label: str
     flow.text("Map: Natural Earth (public domain). Cities: GeoNames, CC BY 4.0. Hostname "
               f"rules: The CAIDA UCSD Hoiho - {when.strftime('%Y-%m-%d')}, "
               "https://catalog.caida.org/dataset/hoiho. IP geolocation: RIPEstat (RIPE NCC)"
-              + (" and IP Geolocation by DB-IP (db-ip.com, CC BY 4.0)"
+              + (f" and {_dbip.CREDIT_REPORT}"
                  if mapview.uses_dbip(route) or (insight or {}).get("as_path") else "")
               + "." + extra, 8, color=MUTED)
 
@@ -398,7 +399,7 @@ def _compose_domain(flow, domain: dict, *, target: str, tool_label: str, origin_
     from routemap.gui.mapview import domain_view
     view = domain_view(block)
     dbip = any(mapview.uses_dbip(r) for r in routes)
-    credit = f"{geometry.ATTRIBUTION} · GeoNames CC BY 4.0" + (" · IP Geolocation by DB-IP" if dbip else "")
+    credit = f"{geometry.ATTRIBUTION} · GeoNames CC BY 4.0" + (f" · {mapview.ATTRIBUTION_DBIP}" if dbip else "")
     flow.map(lambda dark: mapview.render_png(routes[0] if routes else {"hops": []}, width=1800, height=1013,
                                              title="", provenance=credit, dark=dark, domain=view),
              1013 / 1800)
@@ -425,7 +426,7 @@ def _compose_domain(flow, domain: dict, *, target: str, tool_label: str, origin_
     flow.text("Map: Natural Earth (public domain). Cities: GeoNames, CC BY 4.0. Hostname "
               f"rules: The CAIDA UCSD Hoiho - {when.strftime('%Y-%m-%d')}, "
               "https://catalog.caida.org/dataset/hoiho. IP geolocation: RIPEstat (RIPE NCC)"
-              + (" and IP Geolocation by DB-IP (db-ip.com, CC BY 4.0)" if dbip else "") + "."
+              + (f" and {_dbip.CREDIT_REPORT}" if dbip else "") + "."
               + (" RPKI states: RIPEstat (RIPE NCC)." if rpki else ""), 8, color=MUTED)
 
     if include_trace and any((a.get("trace_text") or "").strip() for a in addresses):
